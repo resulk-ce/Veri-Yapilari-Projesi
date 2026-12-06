@@ -1,12 +1,14 @@
 package arayuz;
 
+import com.mycompany.veriyapilariprojesi.SistemYoneticisi;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 
 /**
- * NovaSepet - Giriş / Kayıt Ekranı
+ * NovaSepet - Giriş ve Kayıt Ekranı
  */
 public class GirisEkrani extends JFrame {
 
@@ -20,32 +22,36 @@ public class GirisEkrani extends JFrame {
     private static final Color MAVI_VURGU = new Color(79, 70, 229);
     private static final Color TURKUAZ_VURGU = new Color(13, 148, 136);
     private static final Color HATA_RENK = new Color(225, 29, 72);
-    private static final Color BASARI_RENK = new Color(5, 150, 105);
+
+    private final SistemYoneticisi sistemYoneticisi;
+
+    // Hazır koleksiyon kullanmadan kayıtlı kullanıcılar (DosyaYoneticisi bağlanana kadar)
+    private static final String[][] kullanicilar = new String[100][3];
+    private static int kullaniciSayisi = 0;
+
+    static {
+        kullanicilar[kullaniciSayisi++] = new String[]{"admin", "1234", "ADMIN"};
+        kullanicilar[kullaniciSayisi++] = new String[]{"musteri", "1234", "MUSTERI"};
+    }
 
     private boolean kayitModu = false;
     private String seciliRol = "MUSTERI";
 
-    // Giriş ve Kayıt yazıları birbirine karışmasın diye ayrı tutulur
-    private String girisKullanici = "";
-    private String girisSifre = "";
-    private String kayitKullanici = "";
-    private String kayitSifre = "";
-
     private JButton sekmeGirisBtn;
     private JButton sekmeKayitBtn;
     private JButton rolMusteriBtn;
-    private JButton rolSaticiBtn;
+    private JButton rolAdminBtn;
     private JPanel rolPaneli;
 
     private JTextField kullaniciAdiAlani;
     private JPasswordField sifreAlani;
-    private JLabel kullaniciUyari;
-    private JLabel sifreUyari;
-    private JLabel durumMesaji;
     private JButton anaButon;
 
     public GirisEkrani() {
-        setTitle("NovaSepet");
+        this.sistemYoneticisi = new SistemYoneticisi();
+        this.sistemYoneticisi.sistemiBaslat();
+
+        setTitle("NovaSepet - Giriş");
         setSize(1120, 740);
         setMinimumSize(new Dimension(760, 620));
         setLocationRelativeTo(null);
@@ -63,16 +69,12 @@ public class GirisEkrani extends JFrame {
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
                 g2.setColor(ZEMIN_RENK);
                 g2.fillRect(0, 0, getWidth(), getHeight());
-
                 g2.setColor(new Color(79, 70, 229, 18));
                 g2.fillOval(-120, -100, 380, 380);
-
                 g2.setColor(new Color(13, 148, 136, 18));
                 g2.fillOval(getWidth() - 260, -90, 400, 400);
-
                 g2.dispose();
             }
         };
@@ -86,7 +88,7 @@ public class GirisEkrani extends JFrame {
         };
         kart.setOpaque(false);
         kart.setLayout(new BoxLayout(kart, BoxLayout.Y_AXIS));
-        kart.setPreferredSize(new Dimension(450, 600));
+        kart.setPreferredSize(new Dimension(450, 560));
         kart.setBorder(new EmptyBorder(34, 42, 34, 42));
 
         JLabel logoIkon = new JLabel("🛍", SwingConstants.CENTER) {
@@ -128,16 +130,12 @@ public class GirisEkrani extends JFrame {
         sekmeKayitBtn = yumusakButonOlustur("Kayıt Ol", 18, 13);
         sekmeGirisBtn.addActionListener(e -> modDegistir(false));
         sekmeKayitBtn.addActionListener(e -> modDegistir(true));
-
         sekmePaneli.add(sekmeGirisBtn);
         sekmePaneli.add(sekmeKayitBtn);
 
         kullaniciAdiAlani = yumusakMetinAlaniOlustur("Kullanıcı adı");
-        kullaniciUyari = uyariEtiketiOlustur();
-
         sifreAlani = yumusakSifreAlaniOlustur("Şifre");
         sifreAlani.addActionListener(this::formuGonder);
-        sifreUyari = uyariEtiketiOlustur();
 
         rolPaneli = new JPanel();
         rolPaneli.setLayout(new BoxLayout(rolPaneli, BoxLayout.Y_AXIS));
@@ -156,20 +154,16 @@ public class GirisEkrani extends JFrame {
         rolButonPaneli.setMaximumSize(new Dimension(350, 40));
 
         rolMusteriBtn = yumusakButonOlustur("Müşteri", 20, 13);
-        rolSaticiBtn = yumusakButonOlustur("Satıcı", 20, 13);
+        rolAdminBtn = yumusakButonOlustur("Admin", 20, 13);
         rolMusteriBtn.addActionListener(e -> rolDegistir("MUSTERI"));
-        rolSaticiBtn.addActionListener(e -> rolDegistir("SATICI"));
+        rolAdminBtn.addActionListener(e -> rolDegistir("ADMIN"));
 
         rolButonPaneli.add(rolMusteriBtn);
-        rolButonPaneli.add(rolSaticiBtn);
+        rolButonPaneli.add(rolAdminBtn);
 
         rolPaneli.add(rolBaslik);
         rolPaneli.add(Box.createVerticalStrut(6));
         rolPaneli.add(rolButonPaneli);
-
-        durumMesaji = new JLabel(" ");
-        durumMesaji.setFont(new Font("Dialog", Font.PLAIN, 12));
-        durumMesaji.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         anaButon = yumusakButonOlustur("Giriş Yap", 22, 15);
         anaButon.setForeground(Color.WHITE);
@@ -185,23 +179,137 @@ public class GirisEkrani extends JFrame {
         kart.add(altYazi);
         kart.add(Box.createVerticalStrut(22));
         kart.add(sekmePaneli);
-        kart.add(Box.createVerticalStrut(18));
+        kart.add(Box.createVerticalStrut(20));
         kart.add(kullaniciAdiAlani);
-        kart.add(Box.createVerticalStrut(3));
-        kart.add(kullaniciUyari);
-        kart.add(Box.createVerticalStrut(8));
+        kart.add(Box.createVerticalStrut(14));
         kart.add(sifreAlani);
-        kart.add(Box.createVerticalStrut(3));
-        kart.add(sifreUyari);
-        kart.add(Box.createVerticalStrut(10));
+        kart.add(Box.createVerticalStrut(16));
         kart.add(rolPaneli);
-        kart.add(Box.createVerticalStrut(8));
-        kart.add(durumMesaji);
-        kart.add(Box.createVerticalStrut(10));
+        kart.add(Box.createVerticalStrut(20));
         kart.add(anaButon);
 
         anaZemin.add(kart);
         setContentPane(anaZemin);
+    }
+
+    private void modDegistir(boolean kayit) {
+        this.kayitModu = kayit;
+        kullaniciAdiAlani.setText("");
+        sifreAlani.setText("");
+
+        if (!kayitModu) {
+            sekmeGirisBtn.setBackground(Color.WHITE);
+            sekmeGirisBtn.setForeground(MAVI_VURGU);
+            sekmeGirisBtn.putClientProperty("kenar", MAVI_VURGU);
+
+            sekmeKayitBtn.setBackground(KUTU_RENK);
+            sekmeKayitBtn.setForeground(METIN_GRI);
+            sekmeKayitBtn.putClientProperty("kenar", null);
+
+            rolPaneli.setVisible(false);
+            anaButon.setText("Giriş Yap");
+            anaButon.setBackground(MAVI_VURGU);
+        } else {
+            sekmeKayitBtn.setBackground(Color.WHITE);
+            sekmeKayitBtn.setForeground(TURKUAZ_VURGU);
+            sekmeKayitBtn.putClientProperty("kenar", TURKUAZ_VURGU);
+
+            sekmeGirisBtn.setBackground(KUTU_RENK);
+            sekmeGirisBtn.setForeground(METIN_GRI);
+            sekmeGirisBtn.putClientProperty("kenar", null);
+
+            rolPaneli.setVisible(true);
+            anaButon.setText("Hesap Oluştur");
+            anaButon.setBackground(TURKUAZ_VURGU);
+        }
+        revalidate();
+        repaint();
+    }
+
+    private void rolDegistir(String yeniRol) {
+        this.seciliRol = yeniRol;
+        if ("MUSTERI".equals(seciliRol)) {
+            rolMusteriBtn.setBackground(new Color(238, 242, 255));
+            rolMusteriBtn.setForeground(MAVI_VURGU);
+            rolMusteriBtn.putClientProperty("kenar", MAVI_VURGU);
+
+            rolAdminBtn.setBackground(KUTU_RENK);
+            rolAdminBtn.setForeground(METIN_GRI);
+            rolAdminBtn.putClientProperty("kenar", KENAR_RENK);
+        } else {
+            rolAdminBtn.setBackground(new Color(240, 253, 250));
+            rolAdminBtn.setForeground(TURKUAZ_VURGU);
+            rolAdminBtn.putClientProperty("kenar", TURKUAZ_VURGU);
+
+            rolMusteriBtn.setBackground(KUTU_RENK);
+            rolMusteriBtn.setForeground(METIN_GRI);
+            rolMusteriBtn.putClientProperty("kenar", KENAR_RENK);
+        }
+        repaint();
+    }
+
+    private void formuGonder(ActionEvent e) {
+        String kullaniciAdi = kullaniciAdiAlani.getText().trim();
+        String sifre = new String(sifreAlani.getPassword()).trim();
+
+        if (kullaniciAdi.isEmpty() || sifre.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Kullanıcı adı ve şifre boş bırakılamaz!", "Eksik Bilgi", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (!kayitModu) {
+            // GİRİŞ İŞLEMİ
+            String bulunanRol = kullaniciDogrula(kullaniciAdi, sifre);
+            if (bulunanRol == null) {
+                JOptionPane.showMessageDialog(this, "Kullanıcı adı veya şifre hatalı!", "Giriş Hatası", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            yonlendir(kullaniciAdi, bulunanRol);
+        } else {
+            // KAYIT İŞLEMİ
+            if (kullaniciVarMi(kullaniciAdi)) {
+                JOptionPane.showMessageDialog(this, "Bu kullanıcı adı zaten alınmış!", "Kayıt Hatası", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (kullaniciSayisi < kullanicilar.length) {
+                kullanicilar[kullaniciSayisi++] = new String[]{kullaniciAdi, sifre, seciliRol};
+                // TODO: Zeki DosyaYoneticisi'ni bitirince buraya ekle:
+                // sistemYoneticisi.getDosyaYoneticisi().kullaniciKaydet(new Kullanici(kullaniciAdi, sifre, seciliRol));
+
+                JOptionPane.showMessageDialog(this, "Kayıt başarılı! Şimdi giriş yapabilirsiniz.", "Kayıt Tamamlandı", JOptionPane.INFORMATION_MESSAGE);
+                modDegistir(false);
+            }
+        }
+    }
+
+    private String kullaniciDogrula(String ad, String sifre) {
+        for (int i = 0; i < kullaniciSayisi; i++) {
+            if (kullanicilar[i][0].equalsIgnoreCase(ad) && kullanicilar[i][1].equals(sifre)) {
+                return kullanicilar[i][2];
+            }
+        }
+        return null;
+    }
+
+    private boolean kullaniciVarMi(String ad) {
+        for (int i = 0; i < kullaniciSayisi; i++) {
+            if (kullanicilar[i][0].equalsIgnoreCase(ad)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void yonlendir(String kullaniciAdi, String rol) {
+        if ("ADMIN".equals(rol)) {
+            // TODO: Zeki AdminPaneli'ni bitirince alttaki satırı açıp uyarıyı sil:
+            // new AdminPaneli(sistemYoneticisi).setVisible(true);
+            JOptionPane.showMessageDialog(this, "Admin girişi başarılı! (AdminPaneli henüz bağlanmadı, AnaEkran açılıyor.)", "Admin Girişi", JOptionPane.INFORMATION_MESSAGE);
+            new AnaEkran(kullaniciAdi, rol, sistemYoneticisi).setVisible(true);
+        } else {
+            new AnaEkran(kullaniciAdi, rol, sistemYoneticisi).setVisible(true);
+        }
+        dispose();
     }
 
     private static void yumusakKutuCiz(Graphics g, int w, int h, int yay, Color dolgu, Color kenar) {
@@ -218,9 +326,7 @@ public class GirisEkrani extends JFrame {
     }
 
     private static void ipucuYazisiCiz(Graphics g, JTextField alan, String ipucu, boolean bos) {
-        if (!bos) {
-            return;
-        }
+        if (!bos) return;
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g2.setFont(alan.getFont());
@@ -229,139 +335,6 @@ public class GirisEkrani extends JFrame {
         int y = ((alan.getHeight() - fm.getHeight()) / 2) + fm.getAscent();
         g2.drawString(ipucu, 14, y);
         g2.dispose();
-    }
-
-    private void modDegistir(boolean kayit) {
-        if (!kayitModu) {
-            girisKullanici = kullaniciAdiAlani.getText();
-            girisSifre = new String(sifreAlani.getPassword());
-        } else {
-            kayitKullanici = kullaniciAdiAlani.getText();
-            kayitSifre = new String(sifreAlani.getPassword());
-        }
-
-        this.kayitModu = kayit;
-        uyarilariTemizle();
-
-        if (!kayitModu) {
-            kullaniciAdiAlani.setText(girisKullanici);
-            sifreAlani.setText(girisSifre);
-
-            sekmeGirisBtn.setBackground(Color.WHITE);
-            sekmeGirisBtn.setForeground(MAVI_VURGU);
-            sekmeGirisBtn.putClientProperty("kenar", MAVI_VURGU);
-
-            sekmeKayitBtn.setBackground(KUTU_RENK);
-            sekmeKayitBtn.setForeground(METIN_GRI);
-            sekmeKayitBtn.putClientProperty("kenar", null);
-
-            rolPaneli.setVisible(false);
-            anaButon.setText("Giriş Yap");
-            anaButon.setBackground(MAVI_VURGU);
-        } else {
-            kullaniciAdiAlani.setText(kayitKullanici);
-            sifreAlani.setText(kayitSifre);
-
-            sekmeKayitBtn.setBackground(Color.WHITE);
-            sekmeKayitBtn.setForeground(TURKUAZ_VURGU);
-            sekmeKayitBtn.putClientProperty("kenar", TURKUAZ_VURGU);
-
-            sekmeGirisBtn.setBackground(KUTU_RENK);
-            sekmeGirisBtn.setForeground(METIN_GRI);
-            sekmeGirisBtn.putClientProperty("kenar", null);
-
-            rolPaneli.setVisible(true);
-            anaButon.setText("Hesap Oluştur");
-            anaButon.setBackground(TURKUAZ_VURGU);
-        }
-
-        revalidate();
-        repaint();
-    }
-
-    private void rolDegistir(String yeniRol) {
-        this.seciliRol = yeniRol;
-        if ("MUSTERI".equals(seciliRol)) {
-            rolMusteriBtn.setBackground(new Color(238, 242, 255));
-            rolMusteriBtn.setForeground(MAVI_VURGU);
-            rolMusteriBtn.putClientProperty("kenar", MAVI_VURGU);
-
-            rolSaticiBtn.setBackground(KUTU_RENK);
-            rolSaticiBtn.setForeground(METIN_GRI);
-            rolSaticiBtn.putClientProperty("kenar", KENAR_RENK);
-        } else {
-            rolSaticiBtn.setBackground(new Color(240, 253, 250));
-            rolSaticiBtn.setForeground(TURKUAZ_VURGU);
-            rolSaticiBtn.putClientProperty("kenar", TURKUAZ_VURGU);
-
-            rolMusteriBtn.setBackground(KUTU_RENK);
-            rolMusteriBtn.setForeground(METIN_GRI);
-            rolMusteriBtn.putClientProperty("kenar", KENAR_RENK);
-        }
-        repaint();
-    }
-
-    private void formuGonder(ActionEvent e) {
-        uyarilariTemizle();
-
-        String kullaniciAdi = kullaniciAdiAlani.getText().trim();
-        String sifre = new String(sifreAlani.getPassword());
-
-        boolean hatali = false;
-        if (kullaniciAdi.isEmpty()) {
-            kullaniciUyari.setText("Kullanıcı adını girmen gerekiyor.");
-            kullaniciAdiAlani.putClientProperty("kenar", HATA_RENK);
-            hatali = true;
-        }
-        if (sifre.isEmpty()) {
-            sifreUyari.setText("Şifreni boş bırakma.");
-            sifreAlani.putClientProperty("kenar", HATA_RENK);
-            hatali = true;
-        }
-        if (hatali) {
-            repaint();
-            return;
-        }
-
-        if (!kayitModu) {
-            if (kullaniciAdi.equalsIgnoreCase("admin") && sifre.equals("1234")) {
-                girisKullanici = "";
-                girisSifre = "";
-                durumMesaji.setForeground(BASARI_RENK);
-                durumMesaji.setText("Giriş başarılı, hoş geldin " + kullaniciAdi);
-                anaEkranaGit(kullaniciAdi, "MUSTERI");
-            } else {
-                kullaniciAdiAlani.setText("");
-                sifreAlani.setText("");
-                girisKullanici = "";
-                girisSifre = "";
-                sifreUyari.setText("Kullanıcı adı veya şifre hatalı.");
-                kullaniciAdiAlani.putClientProperty("kenar", HATA_RENK);
-                sifreAlani.putClientProperty("kenar", HATA_RENK);
-                repaint();
-            }
-        } else {
-            String olusanRol = seciliRol;
-            kullaniciAdiAlani.setText("");
-            sifreAlani.setText("");
-            kayitKullanici = "";
-            kayitSifre = "";
-            anaEkranaGit(kullaniciAdi, olusanRol);
-        }
-    }
-
-    private void anaEkranaGit(String kullaniciAdi, String rol) {
-        AnaEkran anaEkran = new AnaEkran(kullaniciAdi, rol);
-        anaEkran.setVisible(true);
-        dispose();
-    }
-
-    private void uyarilariTemizle() {
-        kullaniciUyari.setText(" ");
-        sifreUyari.setText(" ");
-        durumMesaji.setText(" ");
-        kullaniciAdiAlani.putClientProperty("kenar", KENAR_RENK);
-        sifreAlani.putClientProperty("kenar", KENAR_RENK);
     }
 
     private JButton yumusakButonOlustur(String metin, int yay, int yaziBoyutu) {
@@ -421,14 +394,6 @@ public class GirisEkrani extends JFrame {
         alan.setPreferredSize(new Dimension(350, 44));
         alan.setBorder(new EmptyBorder(8, 14, 8, 14));
         return alan;
-    }
-
-    private JLabel uyariEtiketiOlustur() {
-        JLabel lbl = new JLabel(" ");
-        lbl.setFont(new Font("Dialog", Font.PLAIN, 12));
-        lbl.setForeground(HATA_RENK);
-        lbl.setAlignmentX(Component.CENTER_ALIGNMENT);
-        return lbl;
     }
 
     public static void main(String[] args) {
