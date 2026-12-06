@@ -27,13 +27,12 @@ public class AnaEkran extends JFrame {
     private static final Font YAZI = new Font("Dialog", Font.PLAIN, 13);
     private static final Font KALIN = new Font("Dialog", Font.BOLD, 13);
 
-    private final SistemYoneticisi sistemYoneticisi = new SistemYoneticisi();
-
+    private final SistemYoneticisi sistemYoneticisi;
     private final String kullaniciAdi;
     private final String rol;
-    private final double butce = 5000.0;
+    private double butce = 5000.0;
 
-    // Hazır koleksiyon kullanmadan dizi verisi
+    // Ürün kataloğu (DosyaYoneticisi'nden ürünler dolduğunda BagliListe'den okunacak)
     private final Object[][] urunler = {
             {101, "Kablosuz Kulaklık", "Elektronik", 1250.0, 14, 1},
             {102, "Oversize Hoodie", "Moda", 890.0, 25, 1},
@@ -46,6 +45,7 @@ public class AnaEkran extends JFrame {
     private JButton btnUrunler;
     private JButton btnSepetim;
     private JButton btnSiparisGecmisi;
+    private JLabel lblButceDeger;
 
     private JTextField txtAra;
     private JComboBox<String> cmbKategori;
@@ -54,17 +54,19 @@ public class AnaEkran extends JFrame {
     private JLabel lblSeciliMiktar;
     private JLabel lblDurum;
 
+    private DefaultTableModel gecmisModeli;
     private CardLayout kartDuzeni;
     private JPanel icerikPaneli;
     private SepetPaneli sepetPaneli;
 
     public AnaEkran() {
-        this("Müşteri", "MUSTERI");
+        this("Müşteri", "MUSTERI", new SistemYoneticisi());
     }
 
-    public AnaEkran(String kullaniciAdi, String rol) {
+    public AnaEkran(String kullaniciAdi, String rol, SistemYoneticisi sistemYoneticisi) {
         this.kullaniciAdi = (kullaniciAdi == null || kullaniciAdi.isBlank()) ? "Müşteri" : kullaniciAdi;
         this.rol = (rol == null || rol.isBlank()) ? "MUSTERI" : rol;
+        this.sistemYoneticisi = (sistemYoneticisi != null) ? sistemYoneticisi : new SistemYoneticisi();
 
         setTitle("NovaSepet");
         setSize(1180, 740);
@@ -79,6 +81,35 @@ public class AnaEkran extends JFrame {
 
     public SistemYoneticisi getSistemYoneticisi() {
         return sistemYoneticisi;
+    }
+
+    public double getButce() {
+        return butce;
+    }
+
+    public void siparisSonrasiGuncelle(int[] idListesi, int[] adetListesi, int sayi, double tutar, String ozet) {
+        // Bütçeyi düş
+        butce -= tutar;
+        lblButceDeger.setText(String.format("%.2f TL", butce));
+
+        // Stokları düş
+        for (int k = 0; k < sayi; k++) {
+            for (Object[] u : urunler) {
+                if ((int) u[0] == idListesi[k]) {
+                    int yeniStok = Math.max(0, (int) u[4] - adetListesi[k]);
+                    u[4] = yeniStok;
+                    u[5] = Math.min((int) u[5], Math.max(1, yeniStok));
+                    break;
+                }
+            }
+        }
+
+        // Sipariş geçmişi tablosuna ekle
+        int siparisNo = gecmisModeli.getRowCount() + 1;
+        gecmisModeli.addRow(new Object[]{"#" + siparisNo, kullaniciAdi, ozet, String.format("%.2f TL", tutar), "Onaylandı"});
+
+        // Katalog tablosunu yenile
+        tabloyuDoldur(txtAra.getText(), (String) cmbKategori.getSelectedItem(), 0);
     }
 
     private void ekraniKur() {
@@ -98,7 +129,6 @@ public class AnaEkran extends JFrame {
             }
         };
         zemin.setBorder(new EmptyBorder(16, 22, 16, 22));
-
         zemin.add(ustBarOlustur(), BorderLayout.NORTH);
 
         JPanel orta = new JPanel(new BorderLayout(16, 0));
@@ -109,9 +139,10 @@ public class AnaEkran extends JFrame {
         icerikPaneli = new JPanel(kartDuzeni);
         icerikPaneli.setOpaque(false);
 
-        sepetPaneli = new SepetPaneli();
+        sepetPaneli = new SepetPaneli(this);
         icerikPaneli.add(katalogKartiniOlustur(), "URUNLER");
         icerikPaneli.add(sepetPaneli, "SEPET");
+        icerikPaneli.add(siparisGecmisiKartiniOlustur(), "GECMIS");
 
         orta.add(icerikPaneli, BorderLayout.CENTER);
         zemin.add(orta, BorderLayout.CENTER);
@@ -173,6 +204,7 @@ public class AnaEkran extends JFrame {
         btnSiparisGecmisi = yuvarlakButon("Sipariş Geçmişi", 16, new Font("Dialog", Font.BOLD, 14), KUTU, KOYU, null);
         btnSiparisGecmisi.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnSiparisGecmisi.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        btnSiparisGecmisi.addActionListener(e -> sekmeSec("GECMIS"));
 
         JPanel butceKutu = yuvarlakKart(null, 18, new EmptyBorder(14, 14, 14, 14));
         butceKutu.setLayout(new BoxLayout(butceKutu, BoxLayout.Y_AXIS));
@@ -184,7 +216,7 @@ public class AnaEkran extends JFrame {
         lblButceBaslik.setForeground(GRI);
         lblButceBaslik.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblButceDeger = new JLabel(String.format("%.2f TL", butce));
+        lblButceDeger = new JLabel(String.format("%.2f TL", butce));
         lblButceDeger.setFont(new Font("Dialog", Font.BOLD, 17));
         lblButceDeger.setForeground(TURKUAZ);
         lblButceDeger.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -319,6 +351,36 @@ public class AnaEkran extends JFrame {
         return kart;
     }
 
+    private JPanel siparisGecmisiKartiniOlustur() {
+        JPanel kart = yuvarlakKart(new BorderLayout(0, 14), 26, new EmptyBorder(20, 22, 20, 22));
+
+        JLabel baslik = new JLabel("Sipariş Geçmişim");
+        baslik.setFont(new Font("Dialog", Font.BOLD, 20));
+        baslik.setForeground(KOYU);
+
+        String[] sutunlar = {"Sipariş No", "Müşteri", "Ürünler", "Toplam Tutar", "Durum"};
+        gecmisModeli = new DefaultTableModel(sutunlar, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        JTable gecmisTablo = new JTable(gecmisModeli);
+        gecmisTablo.setRowHeight(34);
+        gecmisTablo.setFont(YAZI);
+        gecmisTablo.getTableHeader().setFont(KALIN);
+        gecmisTablo.getTableHeader().setBackground(KUTU);
+
+        JScrollPane scroll = new JScrollPane(gecmisTablo);
+        scroll.getViewport().setBackground(Color.WHITE);
+        scroll.setBorder(BorderFactory.createLineBorder(KENAR, 1));
+
+        kart.add(baslik, BorderLayout.NORTH);
+        kart.add(scroll, BorderLayout.CENTER);
+        return kart;
+    }
+
     private void seciliSatirMiktariniGoster() {
         int satir = tablo.getSelectedRow();
         if (satir == -1) {
@@ -326,17 +388,12 @@ public class AnaEkran extends JFrame {
             return;
         }
         int id = (int) tabloModeli.getValueAt(satir, 0);
-        int miktar = satirMiktariniGetir(id);
-        lblSeciliMiktar.setText(String.valueOf(miktar));
-    }
-
-    private int satirMiktariniGetir(int id) {
         for (Object[] u : urunler) {
             if ((int) u[0] == id) {
-                return (int) u[5];
+                lblSeciliMiktar.setText(String.valueOf(u[5]));
+                return;
             }
         }
-        return 1;
     }
 
     private void seciliUrunMiktarDegistir(int degisim) {
@@ -346,19 +403,15 @@ public class AnaEkran extends JFrame {
             lblDurum.setText("Önce tablodan bir ürün seç.");
             return;
         }
-
         int id = (int) tabloModeli.getValueAt(satir, 0);
         int stok = (int) tabloModeli.getValueAt(satir, 4);
 
         for (Object[] u : urunler) {
             if ((int) u[0] == id) {
-                int mevcut = (int) u[5];
-                int yeni = mevcut + degisim;
-                if (yeni < 1) {
-                    yeni = 1;
-                }
+                int yeni = (int) u[5] + degisim;
+                if (yeni < 1) yeni = 1;
                 if (yeni > stok) {
-                    yeni = stok;
+                    yeni = Math.max(1, stok);
                     lblDurum.setForeground(KIRMIZI);
                     lblDurum.setText("Stok sınırına ulaşıldı (Max: " + stok + ").");
                 } else {
@@ -381,6 +434,9 @@ public class AnaEkran extends JFrame {
 
         btnSepetim.setBackground("SEPET".equals(sekme) ? new Color(240, 253, 250) : KUTU);
         btnSepetim.setForeground("SEPET".equals(sekme) ? TURKUAZ : KOYU);
+
+        btnSiparisGecmisi.setBackground("GECMIS".equals(sekme) ? new Color(238, 242, 255) : KUTU);
+        btnSiparisGecmisi.setForeground("GECMIS".equals(sekme) ? MAVI : KOYU);
 
         repaint();
     }
@@ -430,8 +486,7 @@ public class AnaEkran extends JFrame {
     private void sepeteEkle() {
         int satir = tablo.getSelectedRow();
         if (satir == -1) {
-            lblDurum.setForeground(KIRMIZI);
-            lblDurum.setText("Sepete eklemek için bir ürün seç.");
+            JOptionPane.showMessageDialog(this, "Sepete eklemek için önce bir ürün seçin.", "Uyarı", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -442,13 +497,11 @@ public class AnaEkran extends JFrame {
         int adet = (int) tabloModeli.getValueAt(satir, 5);
 
         int sepettekiAdet = sepetPaneli.urunAdediGetir(id);
-        if (sepettekiAdet + adet > stok) {
-            lblDurum.setForeground(KIRMIZI);
-            lblDurum.setText("Stok yetersiz! En fazla " + stok + " adet eklenebilir.");
+        if (stok == 0 || sepettekiAdet + adet > stok) {
+            JOptionPane.showMessageDialog(this, "Stok yetersiz! En fazla " + stok + " adet eklenebilir.", "Stok Uyarısı", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        // Resul'un SistemYoneticisi üzerinden ürün sorgulama referansı
         sistemYoneticisi.urunAra(id);
         sepetPaneli.sepeteSatirEkle(id, ad, fiyat, adet, stok);
         lblDurum.setForeground(YESIL);
@@ -456,52 +509,12 @@ public class AnaEkran extends JFrame {
     }
 
     private void giriseDonOnayiAc() {
-        JDialog onay = new JDialog(this, "Girişe Dön", true);
-        onay.setSize(390, 195);
-        onay.setLocationRelativeTo(this);
-        onay.setUndecorated(true);
-        onay.setBackground(new Color(0, 0, 0, 0));
-
-        JPanel kart = yuvarlakKart(null, 24, new EmptyBorder(22, 24, 22, 24));
-        kart.setLayout(new BoxLayout(kart, BoxLayout.Y_AXIS));
-
-        JLabel baslik = new JLabel("Giriş ekranına dönmek istiyor musun?");
-        baslik.setFont(new Font("Dialog", Font.BOLD, 15));
-        baslik.setForeground(KOYU);
-        baslik.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel aciklama = new JLabel("Mevcut ekran kapatılıp giriş penceresi açılacak.");
-        aciklama.setFont(YAZI);
-        aciklama.setForeground(GRI);
-        aciklama.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel butonlar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        butonlar.setOpaque(false);
-        butonlar.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JButton hayirBtn = yuvarlakButon("Hayır", 14, KALIN, KUTU, KOYU, KENAR);
-        hayirBtn.setPreferredSize(new Dimension(92, 36));
-        hayirBtn.addActionListener(e -> onay.dispose());
-
-        JButton evetBtn = yuvarlakButon("Evet", 14, KALIN, MAVI, Color.WHITE, null);
-        evetBtn.setPreferredSize(new Dimension(92, 36));
-        evetBtn.addActionListener(e -> {
-            onay.dispose();
+        int secim = JOptionPane.showConfirmDialog(this, "Giriş ekranına dönmek istiyor musun?", "Girişe Dön", JOptionPane.YES_NO_OPTION);
+        if (secim == JOptionPane.YES_OPTION) {
+            sistemYoneticisi.sistemiKaydetVeKapat();
             new GirisEkrani().setVisible(true);
             dispose();
-        });
-
-        butonlar.add(hayirBtn);
-        butonlar.add(evetBtn);
-
-        kart.add(baslik);
-        kart.add(Box.createVerticalStrut(6));
-        kart.add(aciklama);
-        kart.add(Box.createVerticalStrut(22));
-        kart.add(butonlar);
-
-        onay.setContentPane(kart);
-        onay.setVisible(true);
+        }
     }
 
     static JPanel yuvarlakKart(LayoutManager layout, int yay, EmptyBorder bosluk) {
@@ -552,9 +565,5 @@ public class AnaEkran extends JFrame {
             g2.drawRoundRect(0, 0, w - 1, h - 1, yay, yay);
         }
         g2.dispose();
-    }
-
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new AnaEkran().setVisible(true));
     }
 }

@@ -23,6 +23,7 @@ public class SepetPaneli extends JPanel {
     private static final Font YAZI = new Font("Dialog", Font.PLAIN, 13);
     private static final Font KALIN = new Font("Dialog", Font.BOLD, 13);
 
+    private final AnaEkran anaEkran;
     private final DefaultTableModel model;
     private final JTable tablo;
     private final JTextField txtKupon;
@@ -30,7 +31,13 @@ public class SepetPaneli extends JPanel {
     private final JLabel lblBilgi;
     private double indirim = 0.0;
 
-    public SepetPaneli() {
+    // Basit Yığın (Stack) ile Son İşlemi Geri Al (Undo) kaydı
+    // [islemTuru ("EKLE" veya "SIL"), id, ad, fiyat, adet, stok]
+    private final Object[][] geriAlYigini = new Object[100][6];
+    private int yiginTepe = -1;
+
+    public SepetPaneli(AnaEkran anaEkran) {
+        this.anaEkran = anaEkran;
         setOpaque(false);
         setLayout(new BorderLayout(0, 14));
         setBorder(new EmptyBorder(20, 22, 20, 22));
@@ -81,6 +88,7 @@ public class SepetPaneli extends JPanel {
 
         JButton btnGeriAl = AnaEkran.yuvarlakButon("Son İşlemi Geri Al (Undo)", 14, KALIN, new Color(238, 242, 255), MAVI, null);
         btnGeriAl.setPreferredSize(new Dimension(205, 34));
+        btnGeriAl.addActionListener(e -> sonIslemiGeriAl());
 
         lblBilgi = new JLabel(" ");
         lblBilgi.setFont(KALIN);
@@ -161,6 +169,13 @@ public class SepetPaneli extends JPanel {
         super.paintComponent(g);
     }
 
+    private void yiginaEkle(String tur, int id, String ad, double fiyat, int adet, int stok) {
+        if (yiginTepe < geriAlYigini.length - 1) {
+            yiginTepe++;
+            geriAlYigini[yiginTepe] = new Object[]{tur, id, ad, fiyat, adet, stok};
+        }
+    }
+
     public int urunAdediGetir(int id) {
         for (int i = 0; i < model.getRowCount(); i++) {
             if ((int) model.getValueAt(i, 0) == id) {
@@ -171,6 +186,11 @@ public class SepetPaneli extends JPanel {
     }
 
     public void sepeteSatirEkle(int id, String ad, double fiyat, int adet, int stok) {
+        yiginaEkle("EKLE", id, ad, fiyat, adet, stok);
+        sepeteSatirEkleYiginsiz(id, ad, fiyat, adet, stok);
+    }
+
+    private void sepeteSatirEkleYiginsiz(int id, String ad, double fiyat, int adet, int stok) {
         for (int i = 0; i < model.getRowCount(); i++) {
             if ((int) model.getValueAt(i, 0) == id) {
                 int yeniAdet = Math.min(stok, (int) model.getValueAt(i, 3) + adet);
@@ -186,14 +206,17 @@ public class SepetPaneli extends JPanel {
 
     private void satirAdetDegistir(int degisim) {
         int satir = tablo.getSelectedRow();
-        if (satir == -1) {
-            return;
-        }
+        if (satir == -1) return;
+
+        int id = (int) model.getValueAt(satir, 0);
+        String ad = (String) model.getValueAt(satir, 1);
+        double fiyat = (double) model.getValueAt(satir, 2);
         int mevcutAdet = (int) model.getValueAt(satir, 3);
         int stok = (int) model.getValueAt(satir, 5);
         int yeniAdet = mevcutAdet + degisim;
 
         if (yeniAdet <= 0) {
+            yiginaEkle("SIL", id, ad, fiyat, mevcutAdet, stok);
             model.removeRow(satir);
             lblBilgi.setForeground(GRI);
             lblBilgi.setText("Ürün sepetten çıkarıldı.");
@@ -202,7 +225,6 @@ public class SepetPaneli extends JPanel {
             lblBilgi.setText("Stok sınırına ulaşıldı (Max: " + stok + ").");
             return;
         } else {
-            double fiyat = (double) model.getValueAt(satir, 2);
             model.setValueAt(yeniAdet, satir, 3);
             model.setValueAt(yeniAdet * fiyat, satir, 4);
             lblBilgi.setForeground(YESIL);
@@ -213,41 +235,120 @@ public class SepetPaneli extends JPanel {
 
     private void urunuCikar() {
         int satir = tablo.getSelectedRow();
-        if (satir == -1) {
-            return;
-        }
+        if (satir == -1) return;
+
+        int id = (int) model.getValueAt(satir, 0);
+        String ad = (String) model.getValueAt(satir, 1);
+        double fiyat = (double) model.getValueAt(satir, 2);
+        int adet = (int) model.getValueAt(satir, 3);
+        int stok = (int) model.getValueAt(satir, 5);
+
+        yiginaEkle("SIL", id, ad, fiyat, adet, stok);
         model.removeRow(satir);
         toplamiGuncelle();
         lblBilgi.setForeground(GRI);
         lblBilgi.setText("Ürün sepetten çıkarıldı.");
     }
 
-    private void kuponUygula() {
-        if (txtKupon.getText().trim().isEmpty()) {
+    private void sonIslemiGeriAl() {
+        if (yiginTepe == -1) {
+            lblBilgi.setForeground(KIRMIZI);
+            lblBilgi.setText("Geri alınacak işlem yok.");
             return;
         }
-        indirim = 0.10;
+        Object[] son = geriAlYigini[yiginTepe--];
+        String tur = (String) son[0];
+        int id = (int) son[1];
+        String ad = (String) son[2];
+        double fiyat = (double) son[3];
+        int adet = (int) son[4];
+        int stok = (int) son[5];
+
+        if ("SIL".equals(tur)) {
+            sepeteSatirEkleYiginsiz(id, ad, fiyat, adet, stok);
+            lblBilgi.setForeground(MAVI);
+            lblBilgi.setText("Geri alındı: " + ad + " sepete geri eklendi.");
+        } else if ("EKLE".equals(tur)) {
+            for (int i = 0; i < model.getRowCount(); i++) {
+                if ((int) model.getValueAt(i, 0) == id) {
+                    int kalan = (int) model.getValueAt(i, 3) - adet;
+                    if (kalan <= 0) {
+                        model.removeRow(i);
+                    } else {
+                        model.setValueAt(kalan, i, 3);
+                        model.setValueAt(kalan * fiyat, i, 4);
+                    }
+                    break;
+                }
+            }
+            toplamiGuncelle();
+            lblBilgi.setForeground(MAVI);
+            lblBilgi.setText("Geri alındı: " + ad + " eklemesi iptal edildi.");
+        }
+    }
+
+    private void kuponUygula() {
+        String kod = txtKupon.getText().trim().toUpperCase();
+        if (kod.equals("NOVA10")) {
+            indirim = 0.10;
+            lblBilgi.setForeground(YESIL);
+            lblBilgi.setText("%10 indirim uygulandı (NOVA10).");
+        } else if (kod.equals("INDIRIM20")) {
+            indirim = 0.20;
+            lblBilgi.setForeground(YESIL);
+            lblBilgi.setText("%20 indirim uygulandı (INDIRIM20).");
+        } else {
+            indirim = 0.0;
+            lblBilgi.setForeground(KIRMIZI);
+            lblBilgi.setText("Geçersiz kupon! (Geçerli: NOVA10, INDIRIM20)");
+        }
         toplamiGuncelle();
-        lblBilgi.setForeground(YESIL);
-        lblBilgi.setText("Kupon uygulandı.");
     }
 
     private void siparisiTamamla() {
-        if (model.getRowCount() == 0) {
+        int satirSayisi = model.getRowCount();
+        if (satirSayisi == 0) {
+            JOptionPane.showMessageDialog(this, "Sepetiniz boş!", "Uyarı", JOptionPane.WARNING_MESSAGE);
             return;
         }
+
+        double genelToplam = genelToplamHesapla();
+        if (genelToplam > anaEkran.getButce()) {
+            JOptionPane.showMessageDialog(this, "Bütçeniz yetersiz! Mevcut bütçe: " + String.format("%.2f TL", anaEkran.getButce()), "Bütçe Hatası", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int[] idListesi = new int[satirSayisi];
+        int[] adetListesi = new int[satirSayisi];
+        StringBuilder ozet = new StringBuilder();
+
+        for (int i = 0; i < satirSayisi; i++) {
+            idListesi[i] = (int) model.getValueAt(i, 0);
+            adetListesi[i] = (int) model.getValueAt(i, 3);
+            if (i > 0) ozet.append(", ");
+            ozet.append(model.getValueAt(i, 1)).append(" x").append(adetListesi[i]);
+        }
+
+        anaEkran.siparisSonrasiGuncelle(idListesi, adetListesi, satirSayisi, genelToplam, ozet.toString());
+
         model.setRowCount(0);
+        yiginTepe = -1;
         indirim = 0.0;
+        txtKupon.setText("");
         toplamiGuncelle();
-        lblBilgi.setForeground(YESIL);
-        lblBilgi.setText("Sipariş oluşturuldu.");
+
+        JOptionPane.showMessageDialog(this, "Siparişiniz başarıyla oluşturuldu!\nToplam Tutar: " + String.format("%.2f TL", genelToplam), "Sipariş Onayı", JOptionPane.INFORMATION_MESSAGE);
     }
 
-    private void toplamiGuncelle() {
+    private double genelToplamHesapla() {
         double toplam = 0.0;
         for (int i = 0; i < model.getRowCount(); i++) {
             toplam += (double) model.getValueAt(i, 4);
         }
-        lblToplam.setText(String.format("Genel Toplam: %.2f TL", toplam * (1.0 - indirim)));
+        return toplam * (1.0 - indirim);
+    }
+
+    private void toplamiGuncelle() {
+        lblToplam.setText(String.format("Genel Toplam: %.2f TL", genelToplamHesapla()));
     }
 }
