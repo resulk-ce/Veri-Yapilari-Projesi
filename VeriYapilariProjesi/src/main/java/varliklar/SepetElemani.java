@@ -27,16 +27,21 @@ public void setAdet(int adet){
 }
 //ürünün birim fiyatı ile adedini çarparak ara toplam tutarını hesaplar
 public double araToplamHesapla(){
-    //ürün sınıfına getFiyat() metodu eklendiğinde urun.getFiyat()* adet olarak güncellenecek
-
-    return 0.0;
+   if(urun==null){
+     return 0.0;
+   }
+   return urun.getFiyat()*adet;
 
 }
 //konsolda sepet içeriği listelenirken ürün bilgilerini okunaklı formatta döndürür
 
 @Override
 public String toString(){
-    return "sepetElemani{adet=" + adet + "}";
+    if(urun==null){
+        return "gecersiz urun | adet: "+adet;
+    }
+
+    return "ID: "+urun.getId()+"| birim fiyati: "+urun.getFiyat()+ "TL"+"| adet: "+adet+ "| ara toplam: "+ araToplamHesapla()+"TL";
 }
 
 }
