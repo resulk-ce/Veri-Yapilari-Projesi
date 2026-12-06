@@ -88,5 +88,5 @@ public class Urun {
         return "ID: " + id + " | Ürün: " + ad + " | Kategori: " + kategori
                 + " | Fiyat: " + fiyat + " TL | Stok: " + stok;
     }
-}
+} 
 
