@@ -66,7 +66,7 @@ public class SiparisKuyrugu {
         Siparis cikarilanSiparis = front.veri;
         // ön işaretçiyi bir sonraki siparişe kaydırdım
         front = front.sonraki;
-        // kuyruktaki son eleman da çıktıysa arka işaretçiyi de sıfırladım
+        // kuyruktaki son eleman da çıktıysa arka işaretçiyi de sıfırlad       ım
         if (front == null) {
             rear = null;
         }
