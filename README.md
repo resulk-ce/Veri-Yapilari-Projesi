@@ -20,10 +20,10 @@ Proje Yapısı: Apache Maven (NetBeans IDE)
 Veri Kaydı: Metin dosyaları (`.txt` formatında, `;` ayırıcılı yapı)
 
 Ekip Üyeleri ve İş Bölümü
-Resul Kızıltaş (`resulk-ce`): `Urun` ve `BagliListe` sınıfları (ürün ekleme, ID ve isimle arama, silme, fiyat/stok güncelleme, fiyata göre sıralama) ve `VeriYapilariProjesi` ana test sınıfı.
-Fatmanur Bakırcı (`fatmanurbkrc`):`SepetElemani` ve `Sepet` sınıfları (sepete ürün ekleme, stok kontrolü, adet güncelleme, sepetten ürün çıkarma ve toplam tutar hesaplama).
 Muhammed Fatih Dündar (`fatih-dndr02`): `Kullanici`, `Siparis`, `SiparisKuyrugu` (sipariş sırası) ve `IslemYigini` (işlem geçmişi) sınıfları.
 Zeki Aslan (`ZekiAslan21`): `DosyaYoneticisi` sınıfı (verilerin `.txt` dosyalarına kaydedilmesi ve uygulama açılışında dosyadan okunması).
+Resul Kızıltaş (`resulk-ce`): `Urun` ve `BagliListe` sınıfları (ürün ekleme, ID ve isimle arama, silme, fiyat/stok güncelleme, fiyata göre sıralama) ve `VeriYapilariProjesi` ana test sınıfı.
+Fatmanur Bakırcı (`fatmanurbkrc`):`SepetElemani` ve `Sepet` sınıfları (sepete ürün ekleme, stok kontrolü, adet güncelleme, sepetten ürün çıkarma ve toplam tutar hesaplama).
 
  Projenin Temel İşlevleri
 * Ürün kataloğuna yeni ürün ekleme, ürün silme, fiyat/stok güncelleme, ID veya isme göre arama ve fiyata göre sıralama.
