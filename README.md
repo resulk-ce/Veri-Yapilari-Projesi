@@ -9,7 +9,7 @@
 
 
 
-Satış ve Alışveriş Sepeti Uygulaması (VeriYapilariProjesi)
+<h4>Satış ve Alışveriş Sepeti Uygulaması (VeriYapilariProjesi)</h4>
 
 Veri Yapıları dersi dönem projesi olarak geliştirdiğimiz masaüstü satış ve alışveriş sepeti uygulamasıdır. Projede Java'nın hazır `ArrayList`, `LinkedList`, `Stack` veya `Queue` sınıfları kullanılmamış, tüm veri yapıları kendi düğüm (`Node`) yapılarımızla sıfırdan yazılmıştır.
 
