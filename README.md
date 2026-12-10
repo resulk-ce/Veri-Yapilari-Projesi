@@ -1,7 +1,12 @@
 <h1>EKRAN GÖRÜNTÜLERİ </h1>
-<img width="2554" height="1486" alt="Ekran görüntüsü 2026-12-10 155253" src="https://github.com/user-attachments/assets/c8690d57-eb9b-46b1-96fb-803e1f150b8e" />
-<img width="2553" height="1485" alt="Ekran görüntüsü 2026-12-10 155154" src="https://github.com/user-attachments/assets/19cb09ed-68c2-4dcb-a436-2ce159fb27e7" />
+<h4>giriş bölümü</h4>
 <img width="2549" height="1484" alt="Ekran görüntüsü 2026-12-10 155134" src="https://github.com/user-attachments/assets/6847331b-8ea2-47cf-93a0-9005722cacd3" />
+<h4>Ana ekran </h4>
+<img width="2553" height="1485" alt="Ekran görüntüsü 2026-12-10 155154" src="https://github.com/user-attachments/assets/19cb09ed-68c2-4dcb-a436-2ce159fb27e7" />
+<h4>Sepet bölümü</h4>
+<img width="2554" height="1486" alt="Ekran görüntüsü 2026-12-10 155253" src="https://github.com/user-attachments/assets/c8690d57-eb9b-46b1-96fb-803e1f150b8e" />
+
+
 
 
 Satış ve Alışveriş Sepeti Uygulaması (VeriYapilariProjesi)
