@@ -2,6 +2,7 @@ package veriyapilari;
 
 import varliklar.Kullanici;
 import varliklar.Siparis;
+import veriyapilari.Sepet;
 
 public class SiparisYoneticisi{
     private SiparisKuyrugu siparisKuyrugu;
@@ -15,8 +16,38 @@ public class SiparisYoneticisi{
     }
 
     public Siparis siparisOlustur(Kullanici musteri,Sepet sepet){
-        String musteriAdi =(musteri != null)?musteri.getKullaniciAdi(): "Misafir";
-    return siparisOlustur(musteriAdi,sepet);
+        if(sepet ==null || sepet.bosMu()){
+            System.out.println("Hata: Sepet boş olduğu için sipariş oluşturulamadı");
+        return null;
+        }
+        if(!sepet.tumStoklarYeterliMi()){
+            System.out.println("Hata: Sepetteki bazı ürünlerin stoğu yetersiz. Sipariş iptal edildi.");
+            return null;
+        }
+        double odenecekTutar=sepet.indirimliToplamTutar();
+
+        if(musteri != null&& sepet.butceAsildiMi(musteri.getButce())){
+            double asim=sepet.butceAsimTutari(musteri.getButce());
+            System.out.println("Hata: Kullanıcı bütçesi yetersiz! Aşım tutarı: "+String.format("%.2f TL",asim));
+            return null;
+        }
+
+        if(musteri !=null && !musteri.butceDus(odenecekTutar)){
+            System.out.println("Hata: Bakiye düşümü sırasında işlem reddedildi.");
+            return null;
+        }
+        String musteriAdi=(musteri != null) ? musteri.getKullaniciAdi():"Misafir";
+        String urunOzeti = sepet.sepetOzetMetni();
+
+        sepet.sepetStoklariniDus();
+
+        Siparis yeniSiparis=new Siparis(sonrakiSiparisId++,musteriAdi,urunOzeti,odenecekTutar);
+        siparisKuyrugu.enqueue(yeniSiparis);
+        islemYigini.push("Sipariş #"+yeniSiparis.getSiparisId()+" oluşturuldu ("+musteriAdi+" - "+odenecekTutar+" TL)");
+        sepet.sepetiTemizle();
+
+        System.out.println("Sipariş başarıyla oluşturuldu: "+yeniSiparis.toString());
+        return yeniSiparis;
     }
     
     public Siparis siparisOlustur(String musteriAdi,Sepet sepet){
