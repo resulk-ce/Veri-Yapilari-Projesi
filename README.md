@@ -6,6 +6,7 @@
 <h4>Sepet Bölümü</h4>
 <img width="2008" height="1158" alt="Ekran görüntüsü 2026-12-12 160804" src="https://github.com/user-attachments/assets/0f952596-571f-429a-9e01-115a0a7e4a50" />
 <h4>Bütçe Güncellemesi</h4>
+<img width="1990" height="1161" alt="Ekran görüntüsü 2026-12-12 160833" src="https://github.com/user-attachments/assets/abfa0b02-f228-419a-8502-a50c434c6ab2" />
 
 
 
