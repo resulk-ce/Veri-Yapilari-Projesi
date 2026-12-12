@@ -66,7 +66,7 @@ public class SiparisKuyrugu {
         Siparis cikarilanSiparis = front.veri;
         // ön işaretçiyi bir sonraki siparişe kaydırdım
         front = front.sonraki;
-        // kuyruktaki son eleman da çıktıysa arka işaretçiyi de sıfırlad       ım
+        // kuyruktaki son eleman da çıktıysa arka işaretçiyi de sıfırladım
         if (front == null) {
             rear = null;
         }
@@ -80,6 +80,18 @@ public class SiparisKuyrugu {
             return null;
         }
         return front.veri;
+    }
+
+    // kuyruktaki elemanları çıkarmadan sipariş ID değerine göre arama yapar
+    public Siparis siparisAraById(int siparisId) {
+        KuyrukDugum gecici = front;
+        while (gecici != null) {
+            if (gecici.veri != null && gecici.veri.getSiparisId() == siparisId) {
+                return gecici.veri;
+            }
+            gecici = gecici.sonraki;
+        }
+        return null;
     }
 
     // kuyrukta bekleyen tüm siparişleri baştan sona konsola yazdırır

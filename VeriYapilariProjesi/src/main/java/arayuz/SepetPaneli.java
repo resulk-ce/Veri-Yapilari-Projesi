@@ -1,20 +1,20 @@
-package arayuz; // Sepet paneli arayuz paketi altında yer alır
+package arayuz; // Sepet arayüz bileşeni arayuz paketi altında tutulur
 
-import varliklar.Kupon; // İndirim ve minimum tutar kurallarını içeren varlık sınıfı
-import varliklar.SepetElemani; // Sepetteki her kalemin ürün ve adet bilgisini tutar
-import varliklar.Urun; // Stok ve birim fiyat bilgisi için kullanılan sınıf
+import varliklar.Kupon; // İndirim oranı ve minimum sepet tutarı kurallarını tutan sınıf
+import varliklar.SepetElemani; // Sepetteki her satırın (Urun + adet) bilgisini taşıyan sınıf
+import varliklar.Urun; // Stok ve birim fiyat kontrolü için kullanılan varlık sınıfı
 import veriyapilari.Sepet; // Çift yönlü bağlı liste tabanlı özel sepet veri yapısı
 
 import javax.swing.*; // Swing panel, buton, etiket ve kaydırma bileşenleri
 import javax.swing.border.EmptyBorder; // Kart ve panel iç boşlukları için
-import java.awt.*; // Renk, yazı tipi ve yerleşim sınıfları
+import java.awt.*; // Renk, yazı tipi, özel çizim ve yerleşim yöneticileri
 
 /**
  * NovaSepet - Sepet Paneli (SepetPaneli)
- * İki farklı görünüm modunu destekler:
- * 1) ORTA_DETAY: Malzemeler, fiyatları, -/+/x butonları ve yalnızca Toplam görünür (kupon ve onay yok).
- * 2) SAG_OZET: Ürün adı ve fiyatı listelenir (-/+/x yok), kupon giriş/kartları, indirim, toplam,
- *    Undo / Geri Al ve Siparişi Tamamla butonları yer alır.
+ * İki görünüm modunu yönetir:
+ * 1) ORTA_DETAY: Ürün ikon/ad/fiyatı, -/adet/+/× butonları ve yalnızca Toplam görünür.
+ * 2) SAG_OZET: Ürün adı/tutarı, Mevcut Bütçe etiketi, Bütçe Güncelle (Kartım/Bütçe ekranına yönlendirir),
+ *    Tutara Göre Sırala, kupon alanı, Bütçe Aşımı Sorgulama uyarısı, indirim, toplam, Undo ve Siparişi Tamamla.
  */
 public class SepetPaneli extends JPanel {
 
@@ -23,15 +23,14 @@ public class SepetPaneli extends JPanel {
         SAG_OZET
     }
 
-    private static final Color CAM_KART = new Color(24, 33, 56, 195);
-    private static final Color CAM_KENAR = new Color(255, 255, 255, 28);
-    private static final Color KUTU_KOYU = new Color(15, 23, 42, 200);
+    private static final Color CAM_KART = new Color(24, 28, 32, 215);
+    private static final Color CAM_KENAR = new Color(255, 255, 255, 26);
+    private static final Color KUTU_KOYU = new Color(14, 17, 20, 225);
 
     private static final Color METIN_BEYAZ = new Color(243, 244, 246);
     private static final Color METIN_GRI = new Color(156, 163, 175);
-    private static final Color NEON_MOR = new Color(139, 92, 246);
-    private static final Color NEON_MAVI = new Color(59, 130, 246);
-    private static final Color NEON_CYAN = new Color(6, 182, 212);
+    private static final Color LIME_PARLAK = new Color(158, 240, 26); // #9EF01A
+    private static final Color LIME_KOYU = new Color(112, 180, 12);
     private static final Color HATA_KIRMIZI = new Color(244, 63, 94);
     private static final Color BASARI_YESIL = new Color(52, 211, 153);
 
@@ -41,21 +40,24 @@ public class SepetPaneli extends JPanel {
     private final AnaEkran anaEkran;
     private final Tip tip;
     private final Sepet sepet = new Sepet();
-    private SepetPaneli esPanel; // Ortadaki ve sağdaki panelin ortak sepet durumunu yansıtması için
+    private SepetPaneli esPanel;
 
-    // Tanımlı kuponlar (kod, indirim oranı, minimum tutar)
+    private boolean tutarArtanSirala = true;
+
     private final Kupon[] tanimliKuponlar = {
             new Kupon("SEPET10", 0.10, 500.0),
             new Kupon("INDIRIM20", 0.20, 1500.0)
     };
 
-    // Hazır Stack/ArrayList kullanmadan geri alma (Undo) adımlarını tutan diziler
+    // Hazır Stack/List kullanmadan geri alma (Undo) adımlarını tutan diziler
     private final int[] undoUrunId = new int[128];
     private final int[] undoOncekiAdet = new int[128];
     private int undoSayac = 0;
 
     private final JPanel listeKutusu;
     private JTextField txtKupon;
+    private JLabel lblMevcutButce;
+    private JLabel lblButceAsimi;
     private JLabel lblIndirim;
     private final JLabel lblToplam;
     private JLabel lblBilgi;
@@ -82,8 +84,8 @@ public class SepetPaneli extends JPanel {
         ustBar.add(baslik, BorderLayout.WEST);
 
         if (ortaDetay && anaEkran != null) {
-            JButton btnKatalogaDon = AnaEkran.camButon("← Katalog", 12, KALIN, KUTU_KOYU, NEON_CYAN, CAM_KENAR);
-            btnKatalogaDon.setPreferredSize(new Dimension(100, 30));
+            JButton btnKatalogaDon = AnaEkran.camButon("← Katalog", 12, KALIN, LIME_PARLAK, KUTU_KOYU, LIME_PARLAK);
+            btnKatalogaDon.setPreferredSize(new Dimension(106, 32));
             btnKatalogaDon.addActionListener(e -> anaEkran.ortaModDegistir("KATALOG"));
             ustBar.add(btnKatalogaDon, BorderLayout.EAST);
         }
@@ -103,25 +105,50 @@ public class SepetPaneli extends JPanel {
         altPanel.setOpaque(false);
 
         lblToplam = new JLabel("0.00 TL");
-        lblToplam.setFont(new Font("Dialog", Font.BOLD, 16));
+        lblToplam.setFont(new Font("Dialog", Font.BOLD, 17));
         lblToplam.setForeground(METIN_BEYAZ);
 
         if (ortaDetay) {
-            // Ortadaki sepet detay görünümünde kupon ve onay butonu yok; yalnızca Toplam gösterilir
             JPanel toplamSatiri = new JPanel(new BorderLayout());
             toplamSatiri.setOpaque(false);
-            toplamSatiri.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+            toplamSatiri.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
             toplamSatiri.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             JLabel lblTopBaslik = new JLabel("Toplam:");
-            lblTopBaslik.setFont(new Font("Dialog", Font.BOLD, 16));
+            lblTopBaslik.setFont(new Font("Dialog", Font.BOLD, 17));
             lblTopBaslik.setForeground(METIN_BEYAZ);
 
             toplamSatiri.add(lblTopBaslik, BorderLayout.WEST);
             toplamSatiri.add(lblToplam, BorderLayout.EAST);
             altPanel.add(toplamSatiri);
         } else {
-            // Sağ panelde kupon girişi, kupon kartları, indirim, toplam, Undo ve Siparişi Tamamla yer alır
+            JPanel butceSatiri = new JPanel(new BorderLayout(6, 0));
+            butceSatiri.setOpaque(false);
+            butceSatiri.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+            butceSatiri.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            double ilkButce = (anaEkran != null) ? anaEkran.getButce() : 0.0;
+            lblMevcutButce = new JLabel(String.format("Mevcut Bütçe: %.2f TL", ilkButce));
+            lblMevcutButce.setFont(KALIN);
+            lblMevcutButce.setForeground(LIME_PARLAK);
+
+            // Pop-up yerine doğrudan sol menüdeki Kartım / Bütçe ekranını açar
+            JButton btnButceGuncelle = AnaEkran.camButon("Bütçe Güncelle", 10, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
+            btnButceGuncelle.setPreferredSize(new Dimension(112, 28));
+            btnButceGuncelle.addActionListener(e -> {
+                if (anaEkran != null) {
+                    anaEkran.ortaModDegistir("BUTCE_EKRANI");
+                }
+            });
+
+            butceSatiri.add(lblMevcutButce, BorderLayout.WEST);
+            butceSatiri.add(btnButceGuncelle, BorderLayout.EAST);
+
+            JButton btnTutarSirala = AnaEkran.camButon("Tutara Göre Sırala", 11, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, LIME_PARLAK, CAM_KENAR);
+            btnTutarSirala.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+            btnTutarSirala.setAlignmentX(Component.LEFT_ALIGNMENT);
+            btnTutarSirala.addActionListener(e -> tutaraGoreSepetiSirala());
+
             JPanel kuponSatiri = new JPanel(new BorderLayout(6, 0));
             kuponSatiri.setOpaque(false);
             kuponSatiri.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
@@ -142,11 +169,11 @@ public class SepetPaneli extends JPanel {
             };
             txtKupon.setOpaque(false);
             txtKupon.setFont(KALIN);
-            txtKupon.setForeground(NEON_CYAN);
-            txtKupon.setCaretColor(METIN_BEYAZ);
+            txtKupon.setForeground(METIN_BEYAZ);
+            txtKupon.setCaretColor(LIME_PARLAK);
             txtKupon.setBorder(new EmptyBorder(4, 10, 4, 10));
 
-            JButton btnKupon = AnaEkran.camButon("Uygula", 14, KALIN, new Color(139, 92, 246, 55), METIN_BEYAZ, NEON_MOR);
+            JButton btnKupon = AnaEkran.camButon("Uygula", 12, KALIN, LIME_PARLAK, KUTU_KOYU, LIME_PARLAK);
             btnKupon.setPreferredSize(new Dimension(78, 32));
             btnKupon.addActionListener(e -> kuponUygula());
 
@@ -158,13 +185,13 @@ public class SepetPaneli extends JPanel {
             kuponKartlari.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
             kuponKartlari.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JButton btnKupon1 = AnaEkran.camButon("SEPET10 (-%10)", 10, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, NEON_CYAN, CAM_KENAR);
+            JButton btnKupon1 = AnaEkran.camButon("SEPET10 (-%10)", 10, new Font("Dialog", Font.BOLD, 11), LIME_PARLAK, KUTU_KOYU, LIME_PARLAK);
             btnKupon1.addActionListener(e -> {
                 txtKupon.setText("SEPET10");
                 kuponUygula();
             });
 
-            JButton btnKupon2 = AnaEkran.camButon("INDIRIM20 (-%20)", 10, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, NEON_MOR, CAM_KENAR);
+            JButton btnKupon2 = AnaEkran.camButon("INDIRIM20 (-%20)", 10, new Font("Dialog", Font.BOLD, 11), LIME_PARLAK, KUTU_KOYU, LIME_PARLAK);
             btnKupon2.addActionListener(e -> {
                 txtKupon.setText("INDIRIM20");
                 kuponUygula();
@@ -184,7 +211,7 @@ public class SepetPaneli extends JPanel {
 
             lblIndirim = new JLabel("0.00 TL");
             lblIndirim.setFont(KALIN);
-            lblIndirim.setForeground(NEON_CYAN);
+            lblIndirim.setForeground(METIN_BEYAZ);
 
             indirimSatiri.add(lblIndBaslik, BorderLayout.WEST);
             indirimSatiri.add(lblIndirim, BorderLayout.EAST);
@@ -201,21 +228,31 @@ public class SepetPaneli extends JPanel {
             toplamSatiri.add(lblTopBaslik, BorderLayout.WEST);
             toplamSatiri.add(lblToplam, BorderLayout.EAST);
 
+            lblButceAsimi = new JLabel(" ");
+            lblButceAsimi.setFont(new Font("Dialog", Font.BOLD, 11));
+            lblButceAsimi.setForeground(HATA_KIRMIZI);
+            lblButceAsimi.setAlignmentX(Component.LEFT_ALIGNMENT);
+
             lblBilgi = new JLabel(" ");
             lblBilgi.setFont(new Font("Dialog", Font.BOLD, 11));
             lblBilgi.setForeground(BASARI_YESIL);
             lblBilgi.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JButton btnUndo = AnaEkran.camButon("↩ Undo / Geri Al", 14, KALIN, KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
+            JButton btnUndo = AnaEkran.camButon("← Undo / Geri Al", 14, KALIN, KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
             btnUndo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
             btnUndo.setAlignmentX(Component.LEFT_ALIGNMENT);
             btnUndo.addActionListener(e -> sonIslemiGeriAl());
 
-            JButton btnTamamla = AnaEkran.degradeButon("Siparişi Tamamla", 16, new Font("Dialog", Font.BOLD, 13), NEON_CYAN, NEON_MOR);
+            JButton btnTamamla = AnaEkran.degradeButon("Siparişi Tamamla", 14, new Font("Dialog", Font.BOLD, 13), LIME_KOYU, LIME_PARLAK);
+            btnTamamla.setForeground(KUTU_KOYU);
             btnTamamla.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
             btnTamamla.setAlignmentX(Component.LEFT_ALIGNMENT);
             btnTamamla.addActionListener(e -> siparisiTamamla());
 
+            altPanel.add(butceSatiri);
+            altPanel.add(Box.createVerticalStrut(6));
+            altPanel.add(btnTutarSirala);
+            altPanel.add(Box.createVerticalStrut(8));
             altPanel.add(kuponSatiri);
             altPanel.add(Box.createVerticalStrut(6));
             altPanel.add(kuponKartlari);
@@ -223,7 +260,9 @@ public class SepetPaneli extends JPanel {
             altPanel.add(indirimSatiri);
             altPanel.add(Box.createVerticalStrut(4));
             altPanel.add(toplamSatiri);
-            altPanel.add(Box.createVerticalStrut(6));
+            altPanel.add(Box.createVerticalStrut(4));
+            altPanel.add(lblButceAsimi);
+            altPanel.add(Box.createVerticalStrut(4));
             altPanel.add(lblBilgi);
             altPanel.add(Box.createVerticalStrut(6));
             altPanel.add(btnUndo);
@@ -256,6 +295,56 @@ public class SepetPaneli extends JPanel {
         g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 24, 24);
         g2.dispose();
         super.paintComponent(g);
+    }
+
+    private void tutaraGoreSepetiSirala() {
+        Sepet hedef = aktifSepetNesnesiniAl();
+        SepetElemani[] elemanlar = hedef.sepetElemanlariDizisi();
+
+        for (int i = 0; i < elemanlar.length - 1; i++) {
+            for (int j = 0; j < elemanlar.length - 1 - i; j++) {
+                double t1 = elemanlar[j].araToplamHesapla();
+                double t2 = elemanlar[j + 1].araToplamHesapla();
+                boolean degis = tutarArtanSirala ? (t1 > t2) : (t1 < t2);
+                if (degis) {
+                    SepetElemani gec = elemanlar[j];
+                    elemanlar[j] = elemanlar[j + 1];
+                    elemanlar[j + 1] = gec;
+                }
+            }
+        }
+
+        hedef.sepetiTemizle();
+        for (SepetElemani ele : elemanlar) {
+            if (ele != null && ele.getUrun() != null && ele.getAdet() > 0) {
+                hedef.sepeteEkleIc(ele.getUrun(), ele.getAdet(), false);
+            }
+        }
+
+        if (lblBilgi != null) {
+            lblBilgi.setForeground(LIME_PARLAK);
+            lblBilgi.setText(tutarArtanSirala ? "Tutara göre sıralandı (Artan)." : "Tutara göre sıralandı (Azalan).");
+        }
+        tutarArtanSirala = !tutarArtanSirala;
+        panelleriYenile();
+    }
+
+    private void butceAsimiSorgula(double sepetTutari) {
+        if (tip != Tip.SAG_OZET || anaEkran == null) {
+            return;
+        }
+        double aktifButce = anaEkran.getButce();
+        if (lblMevcutButce != null) {
+            lblMevcutButce.setText(String.format("Mevcut Bütçe: %.2f TL", aktifButce));
+        }
+        if (lblButceAsimi != null) {
+            if (sepetTutari > aktifButce) {
+                double asimTutari = sepetTutari - aktifButce;
+                lblButceAsimi.setText(String.format("Bütçe aşıldı! Aşım: +%.2f TL", asimTutari));
+            } else {
+                lblButceAsimi.setText(" ");
+            }
+        }
     }
 
     public boolean urunSepeteEkle(Urun urun, int adet) {
@@ -305,6 +394,7 @@ public class SepetPaneli extends JPanel {
             lblIndirim.setText(indirimFarki > 0 ? String.format("-%.2f TL", indirimFarki) : "0.00 TL");
         }
         lblToplam.setText(String.format("%.2f TL", indirimliToplam));
+        butceAsimiSorgula(indirimliToplam);
 
         if (anaEkran != null && tip == Tip.SAG_OZET) {
             anaEkran.sepetSayisiniGuncelle(toplamAdet);
@@ -320,14 +410,16 @@ public class SepetPaneli extends JPanel {
 
     private JPanel sepetKartiniOlustur(SepetElemani ele) {
         Urun u = ele.getUrun();
-        JPanel kart = new JPanel(new BorderLayout(8, 4)) {
+        boolean ortaDetay = (tip == Tip.ORTA_DETAY);
+
+        JPanel kart = new JPanel(new BorderLayout(10, 4)) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(KUTU_KOYU);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
-                g2.setColor(CAM_KENAR);
+                g2.setColor(ortaDetay ? new Color(158, 240, 26, 75) : CAM_KENAR);
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
                 g2.dispose();
                 super.paintComponent(g);
@@ -335,47 +427,61 @@ public class SepetPaneli extends JPanel {
         };
         kart.setOpaque(false);
         kart.setBorder(new EmptyBorder(10, 12, 10, 12));
-        kart.setMaximumSize(new Dimension(Integer.MAX_VALUE, 76));
+        kart.setMaximumSize(new Dimension(Integer.MAX_VALUE, ortaDetay ? 84 : 56));
         kart.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel sol = new JPanel();
-        sol.setLayout(new BoxLayout(sol, BoxLayout.Y_AXIS));
-        sol.setOpaque(false);
+        if (ortaDetay && anaEkran != null) {
+            JPanel ikonKutusu = new JPanel(new BorderLayout()) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    super.paintComponent(g);
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(CAM_KART);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                    g2.setColor(new Color(158, 240, 26, 90));
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                    anaEkran.urunCizimiYap(g2, u.getId(), getWidth(), getHeight());
+                    g2.dispose();
+                }
+            };
+            ikonKutusu.setOpaque(false);
+            ikonKutusu.setPreferredSize(new Dimension(62, 62));
+            kart.add(ikonKutusu, BorderLayout.WEST);
+        }
 
-        JLabel adLbl = new JLabel(u.getAd());
-        adLbl.setFont(KALIN);
-        adLbl.setForeground(METIN_BEYAZ);
+        if (ortaDetay) {
+            JPanel ortaBilgi = new JPanel();
+            ortaBilgi.setLayout(new BoxLayout(ortaBilgi, BoxLayout.Y_AXIS));
+            ortaBilgi.setOpaque(false);
 
-        // Sağ panelde adet bilgisi de okunabilsin diye birim/satır tutarını net gösterir
-        String tutarMetni = (tip == Tip.ORTA_DETAY)
-                ? String.format("%.2f TL", ele.araToplamHesapla())
-                : String.format("%.2f TL  (x%d)", ele.araToplamHesapla(), ele.getAdet());
-        JLabel fiyatLbl = new JLabel(tutarMetni);
-        fiyatLbl.setFont(KALIN);
-        fiyatLbl.setForeground(NEON_CYAN);
+            JLabel adLbl = new JLabel(u.getAd());
+            adLbl.setFont(new Font("Dialog", Font.BOLD, 14));
+            adLbl.setForeground(METIN_BEYAZ);
 
-        sol.add(adLbl);
-        sol.add(Box.createVerticalStrut(3));
-        sol.add(fiyatLbl);
+            JLabel fiyatLbl = new JLabel(String.format("%.2f TL", ele.araToplamHesapla()));
+            fiyatLbl.setFont(new Font("Dialog", Font.BOLD, 13));
+            fiyatLbl.setForeground(LIME_PARLAK);
 
-        kart.add(sol, BorderLayout.CENTER);
+            ortaBilgi.add(adLbl);
+            ortaBilgi.add(Box.createVerticalStrut(4));
+            ortaBilgi.add(fiyatLbl);
+            kart.add(ortaBilgi, BorderLayout.CENTER);
 
-        // Ekleme/çıkarma (-, +, x) yalnızca ortadaki detay görünümünde bulunur; sağ panelde yoktur
-        if (tip == Tip.ORTA_DETAY) {
-            JPanel sag = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 4));
+            JPanel sag = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 12));
             sag.setOpaque(false);
 
-            JButton btnEksi = AnaEkran.camButon("-", 10, KALIN, CAM_KART, METIN_BEYAZ, CAM_KENAR);
-            btnEksi.setPreferredSize(new Dimension(24, 24));
+            JButton btnEksi = AnaEkran.camButon("-", 10, KALIN, LIME_PARLAK, KUTU_KOYU, LIME_PARLAK);
+            btnEksi.setPreferredSize(new Dimension(28, 28));
             btnEksi.addActionListener(e -> adetGuncelle(u.getId(), ele.getAdet(), ele.getAdet() - 1));
 
             JLabel adetLbl = new JLabel(String.valueOf(ele.getAdet()), SwingConstants.CENTER);
             adetLbl.setFont(KALIN);
             adetLbl.setForeground(METIN_BEYAZ);
-            adetLbl.setPreferredSize(new Dimension(20, 24));
+            adetLbl.setPreferredSize(new Dimension(24, 28));
 
-            JButton btnArti = AnaEkran.camButon("+", 10, KALIN, CAM_KART, METIN_BEYAZ, CAM_KENAR);
-            btnArti.setPreferredSize(new Dimension(24, 24));
+            JButton btnArti = AnaEkran.camButon("+", 10, KALIN, LIME_PARLAK, KUTU_KOYU, LIME_PARLAK);
+            btnArti.setPreferredSize(new Dimension(28, 28));
             btnArti.addActionListener(e -> {
                 if (ele.getAdet() + 1 > u.getStok()) {
                     if (esPanel != null && esPanel.lblBilgi != null) {
@@ -387,8 +493,8 @@ public class SepetPaneli extends JPanel {
                 adetGuncelle(u.getId(), ele.getAdet(), ele.getAdet() + 1);
             });
 
-            JButton btnSil = AnaEkran.camButon("×", 10, KALIN, CAM_KART, HATA_KIRMIZI, CAM_KENAR);
-            btnSil.setPreferredSize(new Dimension(24, 24));
+            JButton btnSil = AnaEkran.camButon("×", 10, KALIN, CAM_KART, METIN_BEYAZ, CAM_KENAR);
+            btnSil.setPreferredSize(new Dimension(28, 28));
             btnSil.addActionListener(e -> {
                 Sepet hedef = aktifSepetNesnesiniAl();
                 if (hedef.sepettenCikar(u.getId())) {
@@ -402,6 +508,17 @@ public class SepetPaneli extends JPanel {
             sag.add(btnArti);
             sag.add(btnSil);
             kart.add(sag, BorderLayout.EAST);
+        } else {
+            JLabel adLbl = new JLabel(u.getAd());
+            adLbl.setFont(KALIN);
+            adLbl.setForeground(METIN_BEYAZ);
+
+            JLabel fiyatLbl = new JLabel(String.format("(%.2f TL)", ele.araToplamHesapla()));
+            fiyatLbl.setFont(KALIN);
+            fiyatLbl.setForeground(METIN_BEYAZ);
+
+            kart.add(adLbl, BorderLayout.WEST);
+            kart.add(fiyatLbl, BorderLayout.EAST);
         }
 
         return kart;
@@ -465,7 +582,7 @@ public class SepetPaneli extends JPanel {
         }
 
         if (lblBilgi != null) {
-            lblBilgi.setForeground(NEON_CYAN);
+            lblBilgi.setForeground(LIME_PARLAK);
             lblBilgi.setText("Son işlem geri alındı.");
         }
         panelleriYenile();
