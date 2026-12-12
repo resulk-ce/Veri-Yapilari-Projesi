@@ -1,32 +1,34 @@
-package arayuz; // Arayüz bileşenlerinin bulunduğu paket
+package arayuz; // Arayüz (Swing) bileşenlerinin bulunduğu paket
 
-import com.mycompany.veriyapilariprojesi.SistemYoneticisi; // Ekibin merkezi yönetici/servis sınıfı
-import varliklar.Urun; // Ürün verilerini tutan varlık sınıfı
+import com.mycompany.veriyapilariprojesi.SistemYoneticisi; // Merkezi yönetici ve veri yapıları servis sınıfı
+import varliklar.Urun; // Ürün varlık sınıfı
 import veriyapilari.BagliListe; // Hazır koleksiyon yerine kullanılan özel bağlı liste yapısı
 
 import javax.swing.*; // Swing pencere, panel, buton ve kaydırma bileşenleri
 import javax.swing.border.EmptyBorder; // İç boşluk ayarları için
-import java.awt.*; // Renk, yazı tipi, degrade çizim ve yerleşim yöneticileri
+import java.awt.*; // Renk, yazı tipi, özel çizim ve yerleşim yöneticileri
 
 /**
  * NovaSepet - Ana Ekran (AnaEkran)
- * Sol menüde büyütülmüş Katalog/Sepetim butonları, ortada malzeme ve adet kontrolleriyle
- * yalnızca Toplam gösteren detay görünümü, sağda ise kupon/Undo/Siparişi Tamamla paneli bulunur.
+ * Koyu kömür zemin ve elektrik lime (#9EF01A) cam arayüz:
+ * - Üst araç çubuğunda İsme Göre Sırala (A-Z) butonu, arama ve kullanıcı/çıkış alanı
+ * - Sol menüde Katalog, Sepetim ve Kartım / Bütçe butonları + dairesel Bütçe göstergesi
+ * - Orta panelde Katalog, Sepetim — Detaylı Görünüm veya ButceEkrani (kart ile bakiye yükleme)
+ * - Sağ panelde bütçe özeti, sıralama, kupon, bütçe aşımı sorgulama, Undo ve Siparişi Tamamla
  */
 public class AnaEkran extends JFrame {
 
-    // Karanlık cam teması renk sabitleri; tüm ekranlarda görsel tutarlılık sağlar
-    private static final Color ARKA_UST = new Color(13, 19, 33);
-    private static final Color ARKA_ALT = new Color(18, 24, 43);
-    private static final Color CAM_KART = new Color(24, 33, 56, 190);
-    private static final Color CAM_KENAR = new Color(255, 255, 255, 28);
-    private static final Color KUTU_KOYU = new Color(15, 23, 42, 200);
+    private static final Color ARKA_UST = new Color(11, 13, 15);
+    private static final Color ARKA_ALT = new Color(16, 19, 22);
+    private static final Color CAM_KART = new Color(24, 28, 32, 215);
+    private static final Color CAM_KENAR = new Color(255, 255, 255, 26);
+    private static final Color KUTU_KOYU = new Color(14, 17, 20, 225);
 
     private static final Color METIN_BEYAZ = new Color(243, 244, 246);
     private static final Color METIN_GRI = new Color(156, 163, 175);
-    private static final Color NEON_MOR = new Color(139, 92, 246);
-    private static final Color NEON_MAVI = new Color(59, 130, 246);
-    private static final Color NEON_CYAN = new Color(6, 182, 212);
+    private static final Color LIME_PARLAK = new Color(158, 240, 26); // #9EF01A
+    private static final Color LIME_KOYU = new Color(112, 180, 12);
+    private static final Color LIME_DOLGU = new Color(158, 240, 26, 36);
     private static final Color HATA_KIRMIZI = new Color(244, 63, 94);
     private static final Color BASARI_YESIL = new Color(52, 211, 153);
 
@@ -37,17 +39,18 @@ public class AnaEkran extends JFrame {
     private final String kullaniciAdi;
     private final String rol;
     private final double baslangicButce = 5000.0;
-    private double butce = baslangicButce; // VY-028 bütçe kontrolü için kullanılan bakiye
+    private double butce = baslangicButce; // VY-028 kullanıcı bütçesi
 
     // Hazır koleksiyon kullanmadan ürün ID ve seçili miktarları paralel dizilerde tutuyorum
     private int[] urunIdleri = new int[0];
     private int[] seciliMiktarlar = new int[0];
 
     private String seciliKategori = "Tümü";
-    private int aktifSiralama = 0; // 0: varsayılan, 1: ucuzdan pahalıya, -1: pahalıdan ucuza, 2: ada göre
+    private int aktifSiralama = 0; // 0: varsayılan, 1: ucuzdan pahalıya, -1: pahalıdan ucuza, 2: isme göre (A-Z)
 
     private JButton btnKatalog;
     private JButton btnSepetOdak;
+    private JButton btnButceKart;
     private JLabel lblButceDeger;
     private JPanel daireselButcePaneli;
 
@@ -56,10 +59,11 @@ public class AnaEkran extends JFrame {
     private JPanel kartIzgaraPaneli;
     private JLabel lblDurum;
 
-    private CardLayout ortaKartDuzeni; // Orta bölmede Katalog ve Sepet Detay görünümü arasında geçiş yapar
+    private CardLayout ortaKartDuzeni;
     private JPanel ortaKartKapsayici;
-    private SepetPaneli ortaSepetPaneli; // Ortadaki malzeme + adet + toplam paneli
-    private SepetPaneli sagSepetPaneli;  // Sağdaki kupon + Undo + Siparişi Tamamla paneli
+    private SepetPaneli ortaSepetPaneli;
+    private SepetPaneli sagSepetPaneli;
+    private ButceEkrani butceEkrani;
 
     public AnaEkran() {
         this("Fatih", "MUSTERI");
@@ -87,11 +91,15 @@ public class AnaEkran extends JFrame {
         return sistemYoneticisi;
     }
 
+    public String getKullaniciAdi() {
+        return kullaniciAdi;
+    }
+
     public double getButce() {
         return butce;
     }
 
-    // Sipariş onaylandığında kullanıcı bütçesini düşer ve görsel göstergeleri günceller
+    // Bütçe güncellendiğinde sol dairesel göstergeyi, ButceEkrani'ni ve iki sepet panelini senkronize eder
     public void butceGuncelle(double yeniButce) {
         this.butce = Math.max(0.0, yeniButce);
         if (lblButceDeger != null) {
@@ -99,6 +107,9 @@ public class AnaEkran extends JFrame {
         }
         if (daireselButcePaneli != null) {
             daireselButcePaneli.repaint();
+        }
+        if (butceEkrani != null) {
+            butceEkrani.gorunumuGuncelle();
         }
         if (ortaSepetPaneli != null) {
             ortaSepetPaneli.gorunumuYenile();
@@ -108,14 +119,12 @@ public class AnaEkran extends JFrame {
         }
     }
 
-    // Sepetteki toplam ürün adedini sol menüdeki Sepetim butonuna yazar
     public void sepetSayisiniGuncelle(int toplamAdet) {
         if (btnSepetOdak != null) {
             btnSepetOdak.setText(toplamAdet > 0 ? "Sepetim (" + toplamAdet + ")" : "Sepetim");
         }
     }
 
-    // Bağlı liste boşsa 12 ürünü SistemYoneticisi.urunEkle(...) üzerinden ekler
     private void varsayilanUrunleriYukleEgerBosSa() {
         Urun[] mevcutlar = katalogUrunleriniGetir();
         if (mevcutlar.length > 0) {
@@ -134,10 +143,9 @@ public class AnaEkran extends JFrame {
         sistemYoneticisi.urunEkle(new Urun(110, "Taşınabilir Hoparlör", "Elektronik", 1120.0, 16));
         sistemYoneticisi.urunEkle(new Urun(111, "Polar Güneş Gözlüğü", "Aksesuar", 620.0, 22));
         sistemYoneticisi.urunEkle(new Urun(112, "Çelik Su Isıtıcı", "Mutfak", 840.0, 11));
-        sistemYoneticisi.urunEkle(new Urun(113, "Power Bank", "Elektronik",990.0, 36));
+        sistemYoneticisi.urunEkle(new Urun(113, "Power Bank", "Elektronik", 990.0, 36));
     }
 
-    // SistemYoneticisi.urunAra(id) üzerinden kayıtlı Urun nesnelerini diziye toplar
     private Urun[] katalogUrunleriniGetir() {
         BagliListe liste = sistemYoneticisi.getUrunListesi();
         if (liste == null) {
@@ -204,10 +212,14 @@ public class AnaEkran extends JFrame {
                 g2.setPaint(gp);
                 g2.fillRect(0, 0, getWidth(), getHeight());
 
-                g2.setColor(new Color(139, 92, 246, 22));
-                g2.fillOval(-110, -110, 460, 460);
-                g2.setColor(new Color(6, 182, 212, 18));
-                g2.fillOval(getWidth() - 320, -120, 460, 460);
+                g2.setColor(new Color(255, 255, 255, 9));
+                int adim = 36;
+                for (int x = 0; x < getWidth(); x += adim) {
+                    g2.drawLine(x, 0, x, getHeight());
+                }
+                for (int y = 0; y < getHeight(); y += adim) {
+                    g2.drawLine(0, y, getWidth(), y);
+                }
 
                 g2.dispose();
             }
@@ -215,25 +227,24 @@ public class AnaEkran extends JFrame {
         zemin.setBorder(new EmptyBorder(14, 18, 14, 18));
         zemin.add(ustBarOlustur(), BorderLayout.NORTH);
 
-        // Sol Menü | Orta (Katalog veya Sepet Detay) | Sağ (Kupon + Undo + Sipariş Paneli)
         JPanel ucSutun = new JPanel(new BorderLayout(14, 0));
         ucSutun.setOpaque(false);
-
         ucSutun.add(solMenuOlustur(), BorderLayout.WEST);
 
-        // Ortadaki panelde malzemeler + adet butonları + yalnızca Toplam; sağdaki panelde ise
-        // malzeme/fiyat listesi, kupon, Undo ve Siparişi Tamamla yer alır. İkisi ortak Sepet'e bağlıdır.
         ortaSepetPaneli = new SepetPaneli(this, SepetPaneli.Tip.ORTA_DETAY);
         sagSepetPaneli = new SepetPaneli(this, SepetPaneli.Tip.SAG_OZET);
         ortaSepetPaneli.setEsPanel(sagSepetPaneli);
         sagSepetPaneli.setEsPanel(ortaSepetPaneli);
-        sagSepetPaneli.setPreferredSize(new Dimension(340, 0));
+        sagSepetPaneli.setPreferredSize(new Dimension(345, 0));
+
+        butceEkrani = new ButceEkrani(this);
 
         ortaKartDuzeni = new CardLayout();
         ortaKartKapsayici = new JPanel(ortaKartDuzeni);
         ortaKartKapsayici.setOpaque(false);
         ortaKartKapsayici.add(ortaKatalogPaneliOlustur(), "KATALOG");
         ortaKartKapsayici.add(ortaSepetPaneli, "SEPET_EKRANI");
+        ortaKartKapsayici.add(butceEkrani, "BUTCE_EKRANI");
 
         ucSutun.add(ortaKartKapsayici, BorderLayout.CENTER);
         ucSutun.add(sagSepetPaneli, BorderLayout.EAST);
@@ -242,16 +253,28 @@ public class AnaEkran extends JFrame {
         setContentPane(zemin);
     }
 
+    // Katalog, Sepetim ve Kartım / Bütçe ekranları arasında geçiş yapıp aktif menü butonunu vurgular
     void ortaModDegistir(String mod) {
         ortaKartDuzeni.show(ortaKartKapsayici, mod);
         boolean katalogAktif = "KATALOG".equals(mod);
+        boolean sepetAktif = "SEPET_EKRANI".equals(mod);
+        boolean butceAktif = "BUTCE_EKRANI".equals(mod);
 
-        btnKatalog.setBackground(katalogAktif ? new Color(139, 92, 246, 65) : KUTU_KOYU);
-        btnKatalog.setForeground(katalogAktif ? METIN_BEYAZ : METIN_GRI);
+        btnKatalog.setBackground(katalogAktif ? LIME_DOLGU : KUTU_KOYU);
+        btnKatalog.setForeground(katalogAktif ? LIME_PARLAK : METIN_GRI);
+        btnKatalog.putClientProperty("aktifKenar", katalogAktif ? LIME_PARLAK : CAM_KENAR);
 
-        btnSepetOdak.setBackground(!katalogAktif ? new Color(6, 182, 212, 55) : KUTU_KOYU);
-        btnSepetOdak.setForeground(!katalogAktif ? NEON_CYAN : METIN_GRI);
+        btnSepetOdak.setBackground(sepetAktif ? LIME_DOLGU : KUTU_KOYU);
+        btnSepetOdak.setForeground(sepetAktif ? LIME_PARLAK : METIN_GRI);
+        btnSepetOdak.putClientProperty("aktifKenar", sepetAktif ? LIME_PARLAK : CAM_KENAR);
 
+        btnButceKart.setBackground(butceAktif ? LIME_DOLGU : KUTU_KOYU);
+        btnButceKart.setForeground(butceAktif ? LIME_PARLAK : METIN_GRI);
+        btnButceKart.putClientProperty("aktifKenar", butceAktif ? LIME_PARLAK : CAM_KENAR);
+
+        if (butceEkrani != null) {
+            butceEkrani.gorunumuGuncelle();
+        }
         if (ortaSepetPaneli != null) {
             ortaSepetPaneli.gorunumuYenile();
         }
@@ -262,7 +285,7 @@ public class AnaEkran extends JFrame {
     }
 
     private JPanel ustBarOlustur() {
-        JPanel bar = camKart(new BorderLayout(16, 0), 20, new EmptyBorder(10, 18, 10, 18));
+        JPanel bar = camKart(new BorderLayout(14, 0), 20, new EmptyBorder(10, 18, 10, 18));
 
         JPanel sol = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         sol.setOpaque(false);
@@ -272,21 +295,20 @@ public class AnaEkran extends JFrame {
 
         JLabel marka = new JLabel("NovaSepet");
         marka.setFont(new Font("Dialog", Font.BOLD, 20));
-        marka.setForeground(METIN_BEYAZ);
+        marka.setForeground(LIME_PARLAK);
 
         JLabel dalRozeti = new JLabel("fatih dalı");
         dalRozeti.setFont(new Font("Dialog", Font.BOLD, 11));
-        dalRozeti.setForeground(NEON_CYAN);
-        dalRozeti.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(6, 182, 212, 110), 1, true),
-                new EmptyBorder(2, 8, 2, 8)
-        ));
+        dalRozeti.setForeground(KUTU_KOYU);
+        dalRozeti.setOpaque(true);
+        dalRozeti.setBackground(LIME_PARLAK);
+        dalRozeti.setBorder(new EmptyBorder(3, 9, 3, 9));
 
         sol.add(logo);
         sol.add(marka);
         sol.add(dalRozeti);
 
-        txtArama = new JTextField(22) {
+        txtArama = new JTextField(18) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -302,26 +324,39 @@ public class AnaEkran extends JFrame {
         txtArama.setOpaque(false);
         txtArama.setFont(YAZI);
         txtArama.setForeground(METIN_BEYAZ);
-        txtArama.setCaretColor(METIN_BEYAZ);
-        txtArama.setPreferredSize(new Dimension(260, 34));
+        txtArama.setCaretColor(LIME_PARLAK);
+        txtArama.setPreferredSize(new Dimension(220, 34));
         txtArama.setBorder(new EmptyBorder(4, 12, 4, 12));
         txtArama.addActionListener(e -> {
             ortaModDegistir("KATALOG");
             katalogKartlariniYenile();
         });
 
-        JPanel orta = new JPanel(new GridBagLayout());
+        // Üst araç çubuğunda İsme Göre Sırala (A-Z) kontrolü
+        JButton btnIsmeGoreSirala = camButon("İsme Göre Sırala (A-Z)", 12, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, LIME_PARLAK, CAM_KENAR);
+        btnIsmeGoreSirala.setPreferredSize(new Dimension(156, 34));
+        btnIsmeGoreSirala.addActionListener(e -> {
+            aktifSiralama = 2;
+            ortaModDegistir("KATALOG");
+            katalogKartlariniYenile();
+        });
+
+        JPanel orta = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         orta.setOpaque(false);
         orta.add(txtArama);
+        orta.add(btnIsmeGoreSirala);
 
-        JPanel sag = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        JPanel sag = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         sag.setOpaque(false);
 
-        JLabel kul = new JLabel(kullaniciAdi + " (" + rol + ")");
+        JLabel kul = new JLabel(kullaniciAdi + "  (" + rol + ")");
         kul.setFont(KALIN);
-        kul.setForeground(NEON_CYAN);
+        kul.setForeground(KUTU_KOYU);
+        kul.setOpaque(true);
+        kul.setBackground(LIME_PARLAK);
+        kul.setBorder(new EmptyBorder(6, 12, 6, 12));
 
-        JButton btnCikis = camButon("Girişe Dön", 15, KALIN, KUTU_KOYU, HATA_KIRMIZI, CAM_KENAR);
+        JButton btnCikis = camButon("Girişe Dön", 14, KALIN, KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
         btnCikis.setPreferredSize(new Dimension(112, 34));
         btnCikis.addActionListener(e -> giriseDonOnayiAc());
 
@@ -337,21 +372,27 @@ public class AnaEkran extends JFrame {
     private JPanel solMenuOlustur() {
         JPanel menu = camKart(null, 24, new EmptyBorder(18, 14, 18, 14));
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
-        menu.setPreferredSize(new Dimension(225, 0));
+        menu.setPreferredSize(new Dimension(228, 0));
 
-        // İnce menüye göre bir tık daha büyük yazı ve yükseklik ile Katalog ve Sepetim butonları
         Font menuFont = new Font("Dialog", Font.BOLD, 15);
-        btnKatalog = camButon("Katalog", 16, menuFont, new Color(139, 92, 246, 65), METIN_BEYAZ, NEON_MOR);
+        btnKatalog = camButon("Katalog", 16, menuFont, LIME_DOLGU, LIME_PARLAK, LIME_PARLAK);
         btnKatalog.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnKatalog.setPreferredSize(new Dimension(195, 48));
+        btnKatalog.setPreferredSize(new Dimension(198, 48));
         btnKatalog.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
         btnKatalog.addActionListener(e -> ortaModDegistir("KATALOG"));
 
-        btnSepetOdak = camButon("Sepetim", 16, menuFont, KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
+        btnSepetOdak = camButon("Sepetim", 16, menuFont, KUTU_KOYU, METIN_GRI, CAM_KENAR);
         btnSepetOdak.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnSepetOdak.setPreferredSize(new Dimension(195, 48));
+        btnSepetOdak.setPreferredSize(new Dimension(198, 48));
         btnSepetOdak.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
         btnSepetOdak.addActionListener(e -> ortaModDegistir("SEPET_EKRANI"));
+
+        // Bütçe ve sanal kart ekranına geçiş için sol menüdeki tek buton yeterli
+        btnButceKart = camButon("Kartım / Bütçe", 16, menuFont, KUTU_KOYU, METIN_GRI, CAM_KENAR);
+        btnButceKart.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnButceKart.setPreferredSize(new Dimension(198, 48));
+        btnButceKart.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+        btnButceKart.addActionListener(e -> ortaModDegistir("BUTCE_EKRANI"));
 
         daireselButcePaneli = new JPanel() {
             @Override
@@ -360,16 +401,17 @@ public class AnaEkran extends JFrame {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                int d = 64;
+                int d = 88;
                 int x = (getWidth() - d) / 2;
-                int y = 12;
+                int y = 6;
 
-                g2.setStroke(new BasicStroke(6.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g2.setColor(new Color(30, 41, 69, 190));
+                g2.setStroke(new BasicStroke(7.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.setColor(new Color(40, 48, 36, 180));
                 g2.drawOval(x, y, d, d);
 
-                int aci = (int) Math.round((butce / baslangicButce) * 360.0);
-                g2.setColor(NEON_CYAN);
+                double oran = Math.max(0.0, Math.min(1.0, butce / baslangicButce));
+                int aci = (int) Math.round(oran * 360.0);
+                g2.setColor(LIME_PARLAK);
                 g2.drawArc(x, y, d, d, 90, -aci);
 
                 g2.dispose();
@@ -378,8 +420,8 @@ public class AnaEkran extends JFrame {
         daireselButcePaneli.setOpaque(false);
         daireselButcePaneli.setLayout(new BoxLayout(daireselButcePaneli, BoxLayout.Y_AXIS));
         daireselButcePaneli.setAlignmentX(Component.LEFT_ALIGNMENT);
-        daireselButcePaneli.setMaximumSize(new Dimension(Integer.MAX_VALUE, 118));
-        daireselButcePaneli.setBorder(new EmptyBorder(84, 6, 8, 6));
+        daireselButcePaneli.setMaximumSize(new Dimension(Integer.MAX_VALUE, 128));
+        daireselButcePaneli.setBorder(new EmptyBorder(26, 6, 6, 6));
 
         JLabel lblButceBaslik = new JLabel("Bütçe:", SwingConstants.CENTER);
         lblButceBaslik.setFont(new Font("Dialog", Font.PLAIN, 12));
@@ -388,7 +430,7 @@ public class AnaEkran extends JFrame {
 
         lblButceDeger = new JLabel(String.format("%.2f TL", butce), SwingConstants.CENTER);
         lblButceDeger.setFont(new Font("Dialog", Font.BOLD, 15));
-        lblButceDeger.setForeground(NEON_CYAN);
+        lblButceDeger.setForeground(METIN_BEYAZ);
         lblButceDeger.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         daireselButcePaneli.add(lblButceBaslik);
@@ -398,6 +440,8 @@ public class AnaEkran extends JFrame {
         menu.add(btnKatalog);
         menu.add(Box.createVerticalStrut(10));
         menu.add(btnSepetOdak);
+        menu.add(Box.createVerticalStrut(10));
+        menu.add(btnButceKart);
         menu.add(Box.createVerticalGlue());
         menu.add(daireselButcePaneli);
         return menu;
@@ -477,7 +521,7 @@ public class AnaEkran extends JFrame {
         kaydirma.setBorder(null);
         kaydirma.getVerticalScrollBar().setUnitIncrement(18);
 
-        lblDurum = new JLabel("12 ürün listeleniyor. Aşağı kaydırarak tüm ürünleri görebilirsin.");
+        lblDurum = new JLabel("13 ürün listeleniyor. Aşağı kaydırarak tüm ürünleri görebilirsin.");
         lblDurum.setFont(KALIN);
         lblDurum.setForeground(METIN_GRI);
 
@@ -495,8 +539,8 @@ public class AnaEkran extends JFrame {
                 if (comp instanceof JButton) {
                     JButton b = (JButton) comp;
                     boolean aktif = b.getText().equalsIgnoreCase(seciliKategori);
-                    b.setBackground(aktif ? new Color(139, 92, 246, 75) : KUTU_KOYU);
-                    b.setForeground(aktif ? METIN_BEYAZ : METIN_GRI);
+                    b.setBackground(aktif ? LIME_DOLGU : KUTU_KOYU);
+                    b.setForeground(aktif ? LIME_PARLAK : METIN_GRI);
                 }
             }
         }
@@ -564,11 +608,9 @@ public class AnaEkran extends JFrame {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                GradientPaint gp = new GradientPaint(0, 0, new Color(49, 46, 129, 145), getWidth(), getHeight(), new Color(15, 118, 110, 125));
-                g2.setPaint(gp);
+                g2.setColor(KUTU_KOYU);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
-
-                g2.setColor(new Color(255, 255, 255, 22));
+                g2.setColor(new Color(158, 240, 26, 70));
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
 
                 urunCizimiYap(g2, urun.getId(), getWidth(), getHeight());
@@ -592,7 +634,7 @@ public class AnaEkran extends JFrame {
 
         JLabel fiyatLbl = new JLabel(String.format("%.2f TL", urun.getFiyat()));
         fiyatLbl.setFont(new Font("Dialog", Font.BOLD, 14));
-        fiyatLbl.setForeground(NEON_CYAN);
+        fiyatLbl.setForeground(LIME_PARLAK);
 
         JLabel stokLbl = new JLabel("Stok: " + urun.getStok());
         stokLbl.setFont(new Font("Dialog", Font.BOLD, 11));
@@ -633,7 +675,8 @@ public class AnaEkran extends JFrame {
         miktarSatiri.add(adetLbl);
         miktarSatiri.add(btnArti);
 
-        JButton btnEkle = degradeButon("Sepete Ekle", 14, KALIN, NEON_MAVI, NEON_MOR);
+        JButton btnEkle = degradeButon("Sepete Ekle", 14, KALIN, LIME_KOYU, LIME_PARLAK);
+        btnEkle.setForeground(KUTU_KOYU);
         btnEkle.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnEkle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         btnEkle.addActionListener(e -> {
@@ -662,108 +705,104 @@ public class AnaEkran extends JFrame {
         return kart;
     }
 
-    private void urunCizimiYap(Graphics2D g2, int id, int w, int h) {
+    void urunCizimiYap(Graphics2D g2, int id, int w, int h) {
         int cx = w / 2;
         int cy = h / 2;
-        g2.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
         switch (id) {
             case 101:
-                g2.setColor(new Color(167, 139, 250));
-                g2.drawArc(cx - 22, cy - 24, 44, 42, 0, 180);
-                g2.fillRoundRect(cx - 26, cy - 4, 10, 22, 5, 5);
-                g2.fillRoundRect(cx + 16, cy - 4, 10, 22, 5, 5);
+                g2.setColor(new Color(156, 163, 175));
+                g2.drawArc(cx - 20, cy - 22, 40, 38, 0, 180);
+                g2.setColor(LIME_PARLAK);
+                g2.fillRoundRect(cx - 24, cy - 4, 9, 20, 4, 4);
+                g2.fillRoundRect(cx + 15, cy - 4, 9, 20, 4, 4);
                 break;
             case 102:
-                g2.setColor(new Color(94, 234, 212));
-                g2.fillRoundRect(cx - 18, cy - 16, 36, 38, 10, 10);
-                g2.drawArc(cx - 11, cy - 24, 22, 16, 0, 180);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 17, cy - 15, 34, 36, 9, 9);
+                g2.setColor(LIME_PARLAK);
+                g2.drawArc(cx - 10, cy - 22, 20, 14, 0, 180);
                 break;
             case 103:
-                g2.setColor(new Color(96, 165, 250));
-                g2.fillRoundRect(cx - 34, cy - 14, 68, 28, 7, 7);
-                g2.setColor(new Color(15, 23, 42));
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 32, cy - 13, 64, 26, 6, 6);
+                g2.setColor(LIME_PARLAK);
                 for (int r = 0; r < 2; r++) {
                     for (int c = 0; c < 6; c++) {
-                        g2.fillRoundRect(cx - 28 + c * 10, cy - 9 + r * 10, 7, 7, 2, 2);
+                        g2.fillRoundRect(cx - 26 + c * 9, cy - 8 + r * 9, 6, 6, 2, 2);
                     }
                 }
                 break;
             case 104:
-                g2.setColor(new Color(52, 211, 153));
-                g2.fillRoundRect(cx - 11, cy - 16, 22, 38, 7, 7);
-                g2.fillRoundRect(cx - 8, cy - 23, 16, 7, 4, 4);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 10, cy - 15, 20, 36, 6, 6);
+                g2.setColor(LIME_PARLAK);
+                g2.fillRoundRect(cx - 7, cy - 21, 14, 6, 3, 3);
                 break;
             case 105:
-                g2.setColor(new Color(251, 191, 36));
-                g2.fillRoundRect(cx - 18, cy - 16, 36, 38, 10, 10);
-                g2.setColor(new Color(15, 23, 42));
-                g2.drawRoundRect(cx - 11, cy - 2, 22, 16, 5, 5);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 17, cy - 15, 34, 36, 9, 9);
+                g2.setColor(LIME_PARLAK);
+                g2.drawRoundRect(cx - 10, cy - 2, 20, 15, 4, 4);
                 break;
             case 106:
-                g2.setColor(new Color(244, 114, 182));
-                g2.fillRoundRect(cx - 20, cy - 20, 40, 40, 8, 8);
-                g2.setColor(NEON_CYAN);
-                g2.fillOval(cx - 7, cy - 2, 14, 14);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 18, cy - 18, 36, 36, 7, 7);
+                g2.setColor(LIME_PARLAK);
+                g2.fillOval(cx - 6, cy - 2, 12, 12);
                 break;
             case 107:
-                g2.setColor(new Color(56, 189, 248));
-                g2.fillRoundRect(cx - 15, cy - 15, 30, 30, 8, 8);
-                g2.drawLine(cx - 9, cy - 24, cx + 9, cy - 24);
-                g2.drawLine(cx - 9, cy + 24, cx + 9, cy + 24);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 14, cy - 14, 28, 28, 7, 7);
+                g2.setColor(LIME_PARLAK);
+                g2.drawLine(cx - 8, cy - 22, cx + 8, cy - 22);
+                g2.drawLine(cx - 8, cy + 22, cx + 8, cy + 22);
                 break;
             case 108:
-                g2.setColor(new Color(253, 224, 71));
-                g2.drawLine(cx - 14, cy + 20, cx + 14, cy + 20);
-                g2.drawLine(cx, cy + 20, cx - 6, cy - 4);
-                g2.fillArc(cx - 22, cy - 18, 28, 20, 0, 180);
+                g2.setColor(new Color(156, 163, 175));
+                g2.drawLine(cx - 13, cy + 18, cx + 13, cy + 18);
+                g2.drawLine(cx, cy + 18, cx - 5, cy - 4);
+                g2.setColor(LIME_PARLAK);
+                g2.fillArc(cx - 20, cy - 16, 25, 18, 0, 180);
                 break;
             case 109:
-                g2.setColor(new Color(168, 85, 247));
-                g2.fillRoundRect(cx - 26, cy - 10, 52, 22, 11, 11);
-                g2.setColor(METIN_BEYAZ);
-                g2.drawLine(cx - 14, cy - 3, cx - 14, cy + 5);
-                g2.drawLine(cx - 18, cy + 1, cx - 10, cy + 1);
-                g2.fillOval(cx + 10, cy - 3, 5, 5);
-                g2.fillOval(cx + 16, cy + 2, 5, 5);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 24, cy - 9, 48, 20, 10, 10);
+                g2.setColor(LIME_PARLAK);
+                g2.fillOval(cx + 9, cy - 3, 5, 5);
+                g2.fillOval(cx + 15, cy + 2, 5, 5);
                 break;
             case 110:
-                g2.setColor(new Color(45, 212, 191));
-                g2.fillRoundRect(cx - 15, cy - 22, 30, 44, 7, 7);
-                g2.setColor(new Color(15, 23, 42));
-                g2.drawOval(cx - 9, cy - 14, 18, 18);
-                g2.fillOval(cx - 5, cy + 8, 10, 10);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 14, cy - 20, 28, 40, 6, 6);
+                g2.setColor(LIME_PARLAK);
+                g2.drawOval(cx - 8, cy - 13, 16, 16);
+                g2.fillOval(cx - 4, cy + 7, 8, 8);
                 break;
             case 111:
-                g2.setColor(new Color(251, 146, 60));
-                g2.fillRoundRect(cx - 26, cy - 8, 22, 16, 5, 5);
-                g2.fillRoundRect(cx + 4, cy - 8, 22, 16, 5, 5);
-                g2.drawLine(cx - 4, cy - 4, cx + 4, cy - 4);
-                break;
-            case 113: // Case numarasını kendi sıranıza göre güncelleyebilirsiniz
-                // Powerbank Ana Gövdesi (Koyu Gri)
-                g2.setColor(new Color(55, 65, 81));
-                g2.fillRoundRect(cx - 14, cy - 22, 28, 44, 6, 6);
-
-                // Dış Çerçeve / Kontur (Daha Koyu Gri)
-                g2.setColor(new Color(31, 41, 55));
-                g2.drawRoundRect(cx - 14, cy - 22, 28, 44, 6, 6);
-
-                // Üst Kısımdaki Şarj/USB Portu
                 g2.setColor(new Color(156, 163, 175));
-                g2.fillRect(cx - 5, cy - 25, 10, 3);
-
-                // Şarj Seviyesi LED Işıkları (4 adet yeşil gösterge)
-                g2.setColor(new Color(52, 211, 153));
-                g2.fillOval(cx - 2, cy - 12, 4, 4);
-                g2.fillOval(cx - 2, cy - 5, 4, 4);
-                g2.fillOval(cx - 2, cy + 2, 4, 4);
-                g2.fillOval(cx - 2, cy + 9, 4, 4);
+                g2.fillRoundRect(cx - 24, cy - 7, 20, 14, 4, 4);
+                g2.fillRoundRect(cx + 4, cy - 7, 20, 14, 4, 4);
+                g2.setColor(LIME_PARLAK);
+                g2.drawLine(cx - 4, cy - 3, cx + 4, cy - 3);
+                break;
+            case 113:
+                g2.setColor(new Color(75, 85, 99));
+                g2.fillRoundRect(cx - 13, cy - 20, 26, 40, 6, 6);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRect(cx - 5, cy - 23, 10, 3);
+                g2.setColor(LIME_PARLAK);
+                g2.fillOval(cx - 2, cy - 11, 4, 4);
+                g2.fillOval(cx - 2, cy - 4, 4, 4);
+                g2.fillOval(cx - 2, cy + 3, 4, 4);
+                g2.fillOval(cx - 2, cy + 10, 4, 4);
                 break;
             default:
-                g2.setColor(new Color(129, 140, 248));
-                g2.fillRoundRect(cx - 16, cy - 14, 32, 34, 8, 8);
-                g2.drawArc(cx + 12, cy - 8, 14, 20, -90, 180);
+                g2.setColor(new Color(156, 163, 175));
+                g2.fillRoundRect(cx - 15, cy - 13, 30, 32, 7, 7);
+                g2.setColor(LIME_PARLAK);
+                g2.drawArc(cx + 11, cy - 7, 12, 18, -90, 180);
                 break;
         }
     }
@@ -796,7 +835,8 @@ public class AnaEkran extends JFrame {
         hayirBtn.setPreferredSize(new Dimension(96, 36));
         hayirBtn.addActionListener(e -> onay.dispose());
 
-        JButton evetBtn = degradeButon("Evet, Dön", 14, KALIN, NEON_MAVI, NEON_MOR);
+        JButton evetBtn = degradeButon("Evet, Dön", 14, KALIN, LIME_KOYU, LIME_PARLAK);
+        evetBtn.setForeground(KUTU_KOYU);
         evetBtn.setPreferredSize(new Dimension(104, 36));
         evetBtn.addActionListener(e -> {
             onay.dispose();
@@ -857,7 +897,8 @@ public class AnaEkran extends JFrame {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(getBackground());
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), yay, yay);
-                g2.setColor(kenar != null ? kenar : CAM_KENAR);
+                Color aktif = (Color) getClientProperty("aktifKenar");
+                g2.setColor(aktif != null ? aktif : (kenar != null ? kenar : CAM_KENAR));
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, yay, yay);
                 g2.dispose();
                 super.paintComponent(g);
@@ -884,7 +925,7 @@ public class AnaEkran extends JFrame {
                 GradientPaint gp = new GradientPaint(0, 0, bas, getWidth(), getHeight(), son);
                 g2.setPaint(gp);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), yay, yay);
-                g2.setColor(new Color(255, 255, 255, 50));
+                g2.setColor(new Color(255, 255, 255, 45));
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, yay, yay);
                 g2.dispose();
                 super.paintComponent(g);

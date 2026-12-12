@@ -1,40 +1,42 @@
-package arayuz; // Arayuz paketi
+package arayuz; // Giriş ve kayıt ekranı arayüz katmanında (arayuz paketi) yer alır
 
-import javax.swing.*; // Swing pencere, buton, metin/şifre alanı ve yerleşim bileşenleri
-import javax.swing.border.EmptyBorder; // Bileşenlere iç boşluk vermek için
-import java.awt.*; // Renk, yazı tipi, degrade boyama ve düzen yöneticileri
-import java.awt.event.ActionEvent; // Buton tıklama ve Enter tuşu olayları
-import java.awt.event.FocusAdapter; // Odak kazanma/kaybetme olaylarını yakalamak için
-import java.awt.event.FocusEvent; // Odak olayı nesnesi
+import javax.swing.*; // Pencere, buton, metin/şifre alanı ve yerleşim bileşenleri
+import javax.swing.border.EmptyBorder; // Bileşenlere iç boşluk vererek sıkışmayı önlemek için
+import java.awt.*; // Renk, yazı tipi, Graphics2D degrade/kavis çizimleri ve düzen yöneticileri
+import java.awt.event.ActionEvent; // Buton tıklama ve Enter tuşu olaylarını yakalamak için
+import java.awt.event.FocusAdapter; // Alan odaklandığında veya odaktan çıktığında kenar rengini güncellemek için
+import java.awt.event.FocusEvent; // Odak değişikliği olay nesnesi
 
 /**
- * NovaSepet - Koyu Cam Temalı Giriş ve Kayıt Ekranı (GirisEkrani)
- * Kullanıcının giriş/kayıt işlemlerini alır ve rol (MUSTERI / ADMIN) ile AnaEkran'ı açar.
+ * NovaSepet - Giriş ve Kayıt Ekranı (GirisEkrani)
+ * Koyu kömür zemin ve elektrik lime (#9EF01A) cam kart temasıyla çalışır.
+ * Kullanıcının giriş/kayıt bilgisini ve rolünü (MUSTERI / ADMIN) alıp AnaEkran'ı açar.
  */
 public class GirisEkrani extends JFrame {
 
-    // Koyu cam teması renk sabitleri
-    private static final Color ARKA_UST = new Color(13, 19, 33);
-    private static final Color ARKA_ALT = new Color(18, 24, 43);
-    private static final Color CAM_KART = new Color(24, 33, 56, 200);
-    private static final Color CAM_KENAR = new Color(255, 255, 255, 28);
-    private static final Color CAM_ODAK = new Color(129, 140, 248, 150);
-    private static final Color KUTU_ARKA = new Color(30, 41, 69, 175);
+    // Koyu kömür zemin ve elektrik lime cam teması renk sabitleri;
+    // tüm renkleri tek yerde tanımlayarak hem görünümü hem bakım kolaylığını koruyorum
+    private static final Color ARKA_UST = new Color(11, 13, 15);
+    private static final Color ARKA_ALT = new Color(16, 19, 22);
+    private static final Color CAM_KART = new Color(24, 28, 32, 215);
+    private static final Color CAM_KENAR = new Color(255, 255, 255, 26);
+    private static final Color CAM_ODAK = new Color(158, 240, 26, 170);
+    private static final Color KUTU_ARKA = new Color(14, 17, 20, 225);
 
     private static final Color METIN_BEYAZ = new Color(243, 244, 246);
     private static final Color METIN_GRI = new Color(156, 163, 175);
     private static final Color IPUCU_GRI = new Color(107, 114, 128);
 
-    private static final Color NEON_MOR = new Color(139, 92, 246);
-    private static final Color NEON_MAVI = new Color(59, 130, 246);
-    private static final Color NEON_CYAN = new Color(6, 182, 212);
+    private static final Color LIME_PARLAK = new Color(158, 240, 26); // #9EF01A - birincil vurgu ve aktif durum rengi
+    private static final Color LIME_KOYU = new Color(112, 180, 12);
+    private static final Color LIME_DOLGU = new Color(158, 240, 26, 36);
     private static final Color HATA_RENK = new Color(244, 63, 94);
     private static final Color BASARI_RENK = new Color(52, 211, 153);
 
-    private boolean kayitModu = false;
-    private String seciliRol = "MUSTERI";
+    private boolean kayitModu = false; // false: Giriş Yap sekmesi, true: Kayıt Ol sekmesi
+    private String seciliRol = "MUSTERI"; // Kayıt modunda seçilen varsayılan hesap rolü
 
-    // Giriş ve kayıt sekmelerinin metinlerini ayrı tutar
+    // Giriş ve kayıt sekmeleri arasında geçiş yaparken yazılan metinleri kaybetmemek için ayrı tutuyorum
     private String girisKullanici = "";
     private String girisSifre = "";
     private String kayitKullanici = "";
@@ -61,12 +63,12 @@ public class GirisEkrani extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
         ekraniKur();
-        modDegistir(false);
-        rolDegistir("MUSTERI");
+        modDegistir(false); // Başlangıçta Giriş Yap sekmesini aktif hale getirir
+        rolDegistir("MUSTERI"); // Rol seçicinin ilk durumunu Müşteri olarak ayarlar
     }
 
     private void ekraniKur() {
-        // Koyu degrade zemin ve yumuşak ışık halkaları
+        // Koyu degrade arka planı ve hafif geometrik ızgara dokusunu özel çizimle oluşturuyorum
         JPanel anaZemin = new JPanel(new GridBagLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
@@ -78,20 +80,20 @@ public class GirisEkrani extends JFrame {
                 g2.setPaint(gp);
                 g2.fillRect(0, 0, getWidth(), getHeight());
 
-                float[] dist = {0.0f, 1.0f};
-                Color[] morRenk = {new Color(139, 92, 246, 34), new Color(139, 92, 246, 0)};
-                g2.setPaint(new RadialGradientPaint(140, 140, 360, dist, morRenk));
-                g2.fillOval(-160, -160, 600, 600);
-
-                Color[] cyanRenk = {new Color(6, 182, 212, 28), new Color(6, 182, 212, 0)};
-                g2.setPaint(new RadialGradientPaint(getWidth() - 140, getHeight() - 140, 360, dist, cyanRenk));
-                g2.fillOval(getWidth() - 440, getHeight() - 440, 600, 600);
+                g2.setColor(new Color(255, 255, 255, 9));
+                int adim = 36;
+                for (int x = 0; x < getWidth(); x += adim) {
+                    g2.drawLine(x, 0, x, getHeight());
+                }
+                for (int y = 0; y < getHeight(); y += adim) {
+                    g2.drawLine(0, y, getWidth(), y);
+                }
 
                 g2.dispose();
             }
         };
 
-        // Ortadaki cam kart
+        // Ortadaki yarı saydam cam kart; GridBagLayout içinde olduğu için pencere boyutlansa da ortada kalır
         JPanel kart = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -116,10 +118,9 @@ public class GirisEkrani extends JFrame {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                GradientPaint gp = new GradientPaint(0, 0, new Color(139, 92, 246, 55), getWidth(), getHeight(), new Color(6, 182, 212, 55));
-                g2.setPaint(gp);
+                g2.setColor(LIME_DOLGU);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
-                g2.setColor(new Color(139, 92, 246, 140));
+                g2.setColor(new Color(158, 240, 26, 130));
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
                 g2.dispose();
                 super.paintComponent(g);
@@ -133,7 +134,7 @@ public class GirisEkrani extends JFrame {
 
         JLabel markaAdi = new JLabel("NovaSepet");
         markaAdi.setFont(new Font("Dialog", Font.BOLD, 30));
-        markaAdi.setForeground(METIN_BEYAZ);
+        markaAdi.setForeground(LIME_PARLAK);
         markaAdi.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel altYazi = new JLabel("Katalog, veri yapıları ve sepet akışı");
@@ -146,7 +147,7 @@ public class GirisEkrani extends JFrame {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(15, 23, 42, 185));
+                g2.setColor(KUTU_ARKA);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 22, 22);
                 g2.setColor(CAM_KENAR);
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 22, 22);
@@ -170,7 +171,7 @@ public class GirisEkrani extends JFrame {
         kullaniciUyari = uyariEtiketiOlustur();
 
         sifreAlani = camSifreAlaniOlustur("Şifre");
-        sifreAlani.addActionListener(this::formuGonder);
+        sifreAlani.addActionListener(this::formuGonder); // Şifre kutusunda Enter basınca formu gönderir
         sifreUyari = uyariEtiketiOlustur();
 
         rolPaneli = new JPanel();
@@ -204,7 +205,8 @@ public class GirisEkrani extends JFrame {
         durumMesaji.setFont(new Font("Dialog", Font.PLAIN, 12));
         durumMesaji.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        anaButon = degradeButonOlustur("Giriş Yap", 20, 15, NEON_MAVI, NEON_MOR);
+        anaButon = degradeButonOlustur("Giriş Yap", 20, 15, LIME_KOYU, LIME_PARLAK);
+        anaButon.setForeground(KUTU_ARKA);
         anaButon.setMaximumSize(new Dimension(360, 46));
         anaButon.setPreferredSize(new Dimension(360, 46));
         anaButon.addActionListener(this::formuGonder);
@@ -235,6 +237,7 @@ public class GirisEkrani extends JFrame {
         setContentPane(anaZemin);
     }
 
+    // Sekme değişiminde önce mevcut form değerlerini saklıyor, sonra hedef modun değerlerini geri yüklüyorum
     private void modDegistir(boolean kayit) {
         if (!kayitModu) {
             girisKullanici = kullaniciAdiAlani.getText();
@@ -251,9 +254,9 @@ public class GirisEkrani extends JFrame {
             kullaniciAdiAlani.setText(girisKullanici);
             sifreAlani.setText(girisSifre);
 
-            sekmeGirisBtn.setBackground(new Color(139, 92, 246, 55));
-            sekmeGirisBtn.setForeground(METIN_BEYAZ);
-            sekmeGirisBtn.putClientProperty("odakKenar", NEON_MAVI);
+            sekmeGirisBtn.setBackground(LIME_DOLGU);
+            sekmeGirisBtn.setForeground(LIME_PARLAK);
+            sekmeGirisBtn.putClientProperty("odakKenar", LIME_PARLAK);
 
             sekmeKayitBtn.setBackground(new Color(0, 0, 0, 0));
             sekmeKayitBtn.setForeground(METIN_GRI);
@@ -265,9 +268,9 @@ public class GirisEkrani extends JFrame {
             kullaniciAdiAlani.setText(kayitKullanici);
             sifreAlani.setText(kayitSifre);
 
-            sekmeKayitBtn.setBackground(new Color(139, 92, 246, 55));
-            sekmeKayitBtn.setForeground(METIN_BEYAZ);
-            sekmeKayitBtn.putClientProperty("odakKenar", NEON_MOR);
+            sekmeKayitBtn.setBackground(LIME_DOLGU);
+            sekmeKayitBtn.setForeground(LIME_PARLAK);
+            sekmeKayitBtn.putClientProperty("odakKenar", LIME_PARLAK);
 
             sekmeGirisBtn.setBackground(new Color(0, 0, 0, 0));
             sekmeGirisBtn.setForeground(METIN_GRI);
@@ -281,28 +284,30 @@ public class GirisEkrani extends JFrame {
         repaint();
     }
 
+    // Kayıt modunda seçilen rolü (MUSTERI / ADMIN) günceller ve aktif butonu lime ile vurgular
     private void rolDegistir(String yeniRol) {
         this.seciliRol = yeniRol;
         if ("MUSTERI".equals(seciliRol)) {
-            rolMusteriBtn.setBackground(new Color(59, 130, 246, 65));
-            rolMusteriBtn.setForeground(NEON_CYAN);
-            rolMusteriBtn.putClientProperty("odakKenar", NEON_MAVI);
+            rolMusteriBtn.setBackground(LIME_DOLGU);
+            rolMusteriBtn.setForeground(LIME_PARLAK);
+            rolMusteriBtn.putClientProperty("odakKenar", LIME_PARLAK);
 
-            rolAdminBtn.setBackground(new Color(30, 41, 69, 120));
+            rolAdminBtn.setBackground(KUTU_ARKA);
             rolAdminBtn.setForeground(METIN_GRI);
             rolAdminBtn.putClientProperty("odakKenar", null);
         } else {
-            rolAdminBtn.setBackground(new Color(139, 92, 246, 65));
-            rolAdminBtn.setForeground(new Color(196, 181, 253));
-            rolAdminBtn.putClientProperty("odakKenar", NEON_MOR);
+            rolAdminBtn.setBackground(LIME_DOLGU);
+            rolAdminBtn.setForeground(LIME_PARLAK);
+            rolAdminBtn.putClientProperty("odakKenar", LIME_PARLAK);
 
-            rolMusteriBtn.setBackground(new Color(30, 41, 69, 120));
+            rolMusteriBtn.setBackground(KUTU_ARKA);
             rolMusteriBtn.setForeground(METIN_GRI);
             rolMusteriBtn.putClientProperty("odakKenar", null);
         }
         repaint();
     }
 
+    // Boş alan kontrolü yapar; geçerli giriş/kayıt bilgisinde rol ile birlikte AnaEkran'ı açar
     private void formuGonder(ActionEvent e) {
         uyarilariTemizle();
 
@@ -344,6 +349,7 @@ public class GirisEkrani extends JFrame {
         }
     }
 
+    // Mevcut giriş penceresini dispose ile kapatıp seçilen kullanıcı ve rolle AnaEkran'ı başlatır
     private void anaEkranaGit(String kullaniciAdi, String rol) {
         AnaEkran anaEkran = new AnaEkran(kullaniciAdi, rol);
         anaEkran.setVisible(true);
@@ -393,7 +399,7 @@ public class GirisEkrani extends JFrame {
                 GradientPaint gp = new GradientPaint(0, 0, basRenk, getWidth(), getHeight(), sonRenk);
                 g2.setPaint(gp);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), yay, yay);
-                g2.setColor(new Color(255, 255, 255, 55));
+                g2.setColor(new Color(255, 255, 255, 45));
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, yay, yay);
                 g2.dispose();
                 super.paintComponent(g);
@@ -405,7 +411,7 @@ public class GirisEkrani extends JFrame {
         btn.setFocusPainted(false);
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btn.setFont(new Font("Dialog", Font.BOLD, yaziBoyutu));
-        btn.setForeground(Color.WHITE);
+        btn.setForeground(KUTU_ARKA);
         return btn;
     }
 
@@ -428,7 +434,7 @@ public class GirisEkrani extends JFrame {
         alan.setOpaque(false);
         alan.setFont(new Font("Dialog", Font.PLAIN, 14));
         alan.setForeground(METIN_BEYAZ);
-        alan.setCaretColor(METIN_BEYAZ);
+        alan.setCaretColor(LIME_PARLAK);
         alan.setAlignmentX(Component.CENTER_ALIGNMENT);
         alan.setMaximumSize(new Dimension(360, 44));
         alan.setPreferredSize(new Dimension(360, 44));
@@ -468,7 +474,7 @@ public class GirisEkrani extends JFrame {
         alan.setOpaque(false);
         alan.setFont(new Font("Dialog", Font.PLAIN, 14));
         alan.setForeground(METIN_BEYAZ);
-        alan.setCaretColor(METIN_BEYAZ);
+        alan.setCaretColor(LIME_PARLAK);
         alan.setAlignmentX(Component.CENTER_ALIGNMENT);
         alan.setMaximumSize(new Dimension(360, 44));
         alan.setPreferredSize(new Dimension(360, 44));
@@ -489,6 +495,7 @@ public class GirisEkrani extends JFrame {
         return alan;
     }
 
+    // Metin alanı boşken kendi placeholder metnini çizer; odak veya yazı varken kaybolur
     private static void ipucuYazisiCiz(Graphics g, JTextField alan, String ipucu, boolean bos) {
         if (!bos) return;
         Graphics2D g2 = (Graphics2D) g.create();
