@@ -1,474 +1,496 @@
-package dosyaislemleri;
+package arayuz;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.util.ArrayList;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.util.List;
 
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.table.DefaultTableModel;
+
+import dosyaislemleri.DosyaYoneticisi;
+import dosyaislemleri.RaporYoneticisi;
 import kuyruk.SiparisKuyrugu;
 import varliklar.Kullanici;
 import varliklar.Siparis;
 import varliklar.Urun;
 import veriyapilari.BagliListe;
 import veriyapilari.BagliListe.Dugum;
+import veriyapilari.Sepet;
 
-public class DosyaYoneticisi {
+public class AdminPaneli extends JFrame {
 
-    private final String klasorAdi = "veriler";
-    private final String urunler = klasorAdi + File.separator + "urunler.txt";
-    private final String kullanicilar = klasorAdi + File.separator + "kullanicilar.txt";
-    private final String siparisler = klasorAdi + File.separator + "siparisler.txt";
+    private final Kullanici aktifKullanici;
+    private final BagliListe urunListesi;
+    private final SiparisKuyrugu siparisKuyrugu;
+    private final Sepet aktifSepet;
+    private final DosyaYoneticisi dosyaYoneticisi;
+    private final RaporYoneticisi raporYoneticisi;
 
-    public DosyaYoneticisi() {
-        dosyalariHazirla();
+    private JTable urunTablosu;
+    private DefaultTableModel urunModel;
+
+    private JTextField txtId;
+    private JTextField txtAd;
+    private JTextField txtKategori;
+    private JTextField txtFiyat;
+    private JTextField txtStok;
+
+    private JTable siparisTablosu;
+    private DefaultTableModel siparisModel;
+    private JTextField txtSiparisIdAra;
+
+    private JTextArea txtRaporAlani;
+
+    public AdminPaneli(Kullanici aktifKullanici,
+                       BagliListe urunListesi,
+                       SiparisKuyrugu siparisKuyrugu,
+                       Sepet aktifSepet,
+                       DosyaYoneticisi dosyaYoneticisi) {
+        this.aktifKullanici = aktifKullanici;
+        this.urunListesi = (urunListesi != null) ? urunListesi : new BagliListe();
+        this.siparisKuyrugu = (siparisKuyrugu != null) ? siparisKuyrugu : new SiparisKuyrugu();
+        this.aktifSepet = aktifSepet;
+        this.dosyaYoneticisi = (dosyaYoneticisi != null) ? dosyaYoneticisi : new DosyaYoneticisi();
+        this.raporYoneticisi = new RaporYoneticisi(this.dosyaYoneticisi);
+
+        if (!adminYetkisiVarMi()) {
+            JOptionPane.showMessageDialog(
+                    null,
+                    "Bu ekrana yalnızca ADMIN yetkisine sahip kullanıcılar erişebilir.",
+                    "Yetkisiz Erişim",
+                    JOptionPane.ERROR_MESSAGE
+            );
+            dispose();
+            return;
+        }
+
+        bilesenleriKur();
+        verileriYenile();
     }
 
-    public void dosyalariHazirla() {
-        File klasorFile = new File(klasorAdi);
-        if (!klasorFile.exists()) {
-            klasorFile.mkdirs();
-            System.out.println("klasör oluşturuldu");
+    private boolean adminYetkisiVarMi() {
+        return aktifKullanici != null
+                && aktifKullanici.getRol() != null
+                && aktifKullanici.getRol().equalsIgnoreCase("ADMIN");
+    }
+
+    private void bilesenleriKur() {
+        setTitle("Admin Paneli - " + aktifKullanici.getKullaniciAdi());
+        setSize(920, 620);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+
+        JTabbedPane sekmeler = new JTabbedPane();
+        sekmeler.addTab("Ürün ve Stok Yönetimi", urunPaneliOlustur());
+        sekmeler.addTab("Sipariş Kuyruğu ve Sorgu", siparisPaneliOlustur());
+        sekmeler.addTab("Raporlar ve Loglar", raporPaneliOlustur());
+
+        add(sekmeler, BorderLayout.CENTER);
+    }
+
+    // ==================== 1. ÜRÜN & STOK YÖNETİMİ ====================
+
+    private JPanel urunPaneliOlustur() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        urunModel = new DefaultTableModel(new Object[]{"ID", "Ad", "Kategori", "Fiyat", "Stok"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        urunTablosu = new JTable(urunModel);
+        urunTablosu.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                seciliUrunuFormaAktar();
+            }
+        });
+
+        panel.add(new JScrollPane(urunTablosu), BorderLayout.CENTER);
+
+        JPanel formPanel = new JPanel(new GridLayout(2, 5, 8, 8));
+        formPanel.setBorder(BorderFactory.createTitledBorder("Ürün Bilgileri"));
+
+        txtId = new JTextField();
+        txtAd = new JTextField();
+        txtKategori = new JTextField();
+        txtFiyat = new JTextField();
+        txtStok = new JTextField();
+
+        formPanel.add(new JLabel("Ürün ID:"));
+        formPanel.add(new JLabel("Ürün Adı:"));
+        formPanel.add(new JLabel("Kategori:"));
+        formPanel.add(new JLabel("Fiyat (TL):"));
+        formPanel.add(new JLabel("Stok:"));
+
+        formPanel.add(txtId);
+        formPanel.add(txtAd);
+        formPanel.add(txtKategori);
+        formPanel.add(txtFiyat);
+        formPanel.add(txtStok);
+
+        JButton btnEkle = new JButton("Yeni Ürün Ekle");
+        JButton btnGuncelle = new JButton("Fiyat / Stok Güncelle");
+        JButton btnSil = new JButton("Ürün Sil");
+        JButton btnKaydet = new JButton("Dosyaya Kaydet");
+
+        btnEkle.addActionListener(e -> urunEkle());
+        btnGuncelle.addActionListener(e -> urunGuncelle());
+        btnSil.addActionListener(e -> urunSilGuvenli());
+        btnKaydet.addActionListener(e -> {
+            dosyaYoneticisi.urunleriKaydet(urunListesi);
+            JOptionPane.showMessageDialog(this, "Ürünler dosyaya kaydedildi ve yedek alındı.");
+        });
+
+        JPanel butonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        butonPanel.add(btnEkle);
+        butonPanel.add(btnGuncelle);
+        butonPanel.add(btnSil);
+        butonPanel.add(btnKaydet);
+
+        JPanel altPanel = new JPanel(new BorderLayout(5, 5));
+        altPanel.add(formPanel, BorderLayout.CENTER);
+        altPanel.add(butonPanel, BorderLayout.SOUTH);
+
+        panel.add(altPanel, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    private void seciliUrunuFormaAktar() {
+        int seciliSatir = urunTablosu.getSelectedRow();
+        if (seciliSatir < 0) {
+            return;
         }
-        File urunlerFile = new File(urunler);
-        File kullanicilarFile = new File(kullanicilar);
-        File siparislerFile = new File(siparisler);
+        txtId.setText(String.valueOf(urunModel.getValueAt(seciliSatir, 0)));
+        txtAd.setText(String.valueOf(urunModel.getValueAt(seciliSatir, 1)));
+        txtKategori.setText(String.valueOf(urunModel.getValueAt(seciliSatir, 2)));
+        txtFiyat.setText(String.valueOf(urunModel.getValueAt(seciliSatir, 3)));
+        txtStok.setText(String.valueOf(urunModel.getValueAt(seciliSatir, 4)));
+    }
+
+    private void urunEkle() {
+        try {
+            int id = Integer.parseInt(txtId.getText().trim());
+            String ad = txtAd.getText().trim();
+            String kategori = txtKategori.getText().trim();
+            double fiyat = Double.parseDouble(txtFiyat.getText().trim().replace(",", "."));
+            int stok = Integer.parseInt(txtStok.getText().trim());
+
+            if (ad.isEmpty() || kategori.isEmpty() || fiyat < 0 || stok < 0) {
+                JOptionPane.showMessageDialog(this, "Lütfen geçerli ürün bilgileri girin.", "Uyarı", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            if (urunListesi.urunAraById(id) != null) {
+                JOptionPane.showMessageDialog(this, "Bu ID ile kayıtlı bir ürün zaten var.", "Uyarı", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            Urun yeni = new Urun(id, ad, kategori, fiyat, stok);
+            urunListesi.ekle(yeni);
+            dosyaYoneticisi.urunleriKaydet(urunListesi);
+            dosyaYoneticisi.logKaydet(aktifKullanici.getKullaniciAdi(), "Yeni ürün eklendi: " + ad + " (ID:" + id + ")");
+            urunTablosunuYenile();
+            JOptionPane.showMessageDialog(this, "Ürün başarıyla eklendi.");
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "ID, Fiyat ve Stok alanları sayısal olmalıdır.", "Hata", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void urunGuncelle() {
+        try {
+            int id = Integer.parseInt(txtId.getText().trim());
+            double yeniFiyat = Double.parseDouble(txtFiyat.getText().trim().replace(",", "."));
+            int yeniStok = Integer.parseInt(txtStok.getText().trim());
+
+            if (yeniFiyat < 0 || yeniStok < 0) {
+                JOptionPane.showMessageDialog(this, "Fiyat ve stok negatif olamaz.", "Uyarı", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            Urun mevcut = urunListesi.urunAraById(id);
+            if (mevcut == null) {
+                JOptionPane.showMessageDialog(this, "Güncellenecek ürün bulunamadı.", "Uyarı", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            urunListesi.urunGuncelle(id, yeniFiyat, yeniStok);
+            dosyaYoneticisi.urunleriKaydet(urunListesi);
+            dosyaYoneticisi.logKaydet(aktifKullanici.getKullaniciAdi(), "Ürün güncellendi (ID:" + id + ")");
+            urunTablosunuYenile();
+            JOptionPane.showMessageDialog(this, "Ürün fiyatı ve stoğu güncellendi.");
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Geçerli sayısal ID, fiyat ve stok girin.", "Hata", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void urunSilGuvenli() {
+        int seciliSatir = urunTablosu.getSelectedRow();
+        int id;
+        String ad;
 
         try {
-            if (!urunlerFile.exists()) {
-                urunlerFile.createNewFile();
-                System.out.println("ürünler dosyası oluşturuldu");
+            if (!txtId.getText().trim().isEmpty()) {
+                id = Integer.parseInt(txtId.getText().trim());
+            } else if (seciliSatir >= 0) {
+                id = Integer.parseInt(String.valueOf(urunModel.getValueAt(seciliSatir, 0)));
+            } else {
+                JOptionPane.showMessageDialog(this, "Lütfen silinecek ürünü seçin veya ID girin.", "Uyarı", JOptionPane.WARNING_MESSAGE);
+                return;
             }
-            if (!kullanicilarFile.exists()) {
-                kullanicilarFile.createNewFile();
-                System.out.println("kullanicilar dosyası oluşturuldu");
-            }
-            if (!siparislerFile.exists()) {
-                siparislerFile.createNewFile();
-                System.out.println("siparisler dosyası oluşturuldu");
-            }
-        } catch (IOException e) {
-            System.err.println("Dosya oluşturulurken hata: " + e.getMessage());
-        }
-    }
-
-    // ==================== ÜRÜN İŞLEMLERİ ====================
-
-    public void urunleriKaydet(BagliListe liste) {
-        dosyalariHazirla();
-
-        if (liste == null) {
-            System.err.println("Kaydedilecek bağlı liste null olamaz.");
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Geçerli bir ürün ID'si girin.", "Hata", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(urunler, false))) {
-            Dugum gecici = liste.getBas();
-            while (gecici != null) {
-                Urun u = gecici.veri;
-                if (u != null) {
-                    writer.write(u.toDosyaFormati());
-                    writer.newLine();
-                }
-                gecici = gecici.sonraki;
-            }
-            System.out.println("Ürünler başarıyla kaydedildi.");
-        } catch (IOException e) {
-            System.err.println("Ürünler kaydedilirken hata: " + e.getMessage());
+        Urun hedefUrun = urunListesi.urunAraById(id);
+        if (hedefUrun == null) {
+            JOptionPane.showMessageDialog(this, "Silinecek ürün bulunamadı.", "Uyarı", JOptionPane.WARNING_MESSAGE);
+            return;
         }
-    }
+        ad = hedefUrun.getAd();
 
-    public void urunleriYukle(BagliListe liste) {
-        dosyalariHazirla();
+        boolean sepetteVar = urunSepetteVarMi(id, ad);
+        boolean satistaVar = dosyaYoneticisi.urunSatislardaKullaniliyorMu(id, ad, siparisKuyrugu);
 
-        if (liste == null) {
-            System.err.println("Yüklenecek bağlı liste null olamaz.");
+        if (sepetteVar || satistaVar) {
+            String sebep = (sepetteVar && satistaVar)
+                    ? "aktif sepette ve satış/sipariş geçmişinde"
+                    : (sepetteVar ? "aktif sepette" : "satış/sipariş geçmişinde");
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Bu ürün (" + ad + " - ID:" + id + ") " + sebep + " yer aldığı için silinemez!",
+                    "Silme İşlemi Engellendi",
+                    JOptionPane.WARNING_MESSAGE
+            );
             return;
         }
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(urunler))) {
-            String satir;
-            while ((satir = reader.readLine()) != null) {
-                satir = satir.trim();
-                if (satir.isEmpty()) {
-                    continue;
-                }
-
-                String[] parcalar = satir.split(";");
-                if (parcalar.length >= 5) {
-                    int id = Integer.parseInt(parcalar[0].trim());
-                    String ad = parcalar[1].trim();
-                    String kategori = parcalar[2].trim();
-                    double fiyat = Double.parseDouble(parcalar[3].trim());
-                    int stok = Integer.parseInt(parcalar[4].trim());
-
-                    Urun urun = new Urun(id, ad, kategori, fiyat, stok);
-                    liste.ekle(urun);
-                }
-            }
-            System.out.println("Ürünler başarıyla yüklendi.");
-        } catch (IOException e) {
-            System.err.println("Ürünler yüklenirken hata: " + e.getMessage());
-        } catch (NumberFormatException e) {
-            System.err.println("Dosyadaki sayısal alan okunurken hata: " + e.getMessage());
-        }
+        urunListesi.urunSil(id);
+        dosyaYoneticisi.urunleriKaydet(urunListesi);
+        dosyaYoneticisi.logKaydet(aktifKullanici.getKullaniciAdi(), "Ürün silindi: " + ad + " (ID:" + id + ")");
+        urunTablosunuYenile();
+        JOptionPane.showMessageDialog(this, "Ürün başarıyla silindi.");
     }
 
-    // ==================== KULLANICI & BÜTÇE İŞLEMLERİ ====================
-
-    // Format: kullaniciAdi;sifre;rol(opsiyonel);butce
-    // Eski 3 sütunlu (veya 2 sütunlu) satırlarda çökmeden varsayılan 0.0 bütçe atanır
-    public void kullaniciKaydet(Kullanici k) {
-        dosyalariHazirla();
-
-        if (k == null) {
-            System.err.println("Kaydedilecek kullanıcı null olamaz.");
-            return;
-        }
-
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(kullanicilar, true))) {
-            writer.write(kullaniciSatirinaCevir(k));
-            writer.newLine();
-            System.out.println("Kullanıcı başarıyla kaydedildi.");
-        } catch (IOException e) {
-            System.err.println("Kullanıcı kaydedilirken hata: " + e.getMessage());
-        }
-    }
-
-    public Kullanici girisKontrol(String kullaniciAdi, String sifre) {
-        dosyalariHazirla();
-
-        if (kullaniciAdi == null || sifre == null) {
-            return null;
-        }
-
-        try (BufferedReader reader = new BufferedReader(new FileReader(kullanicilar))) {
-            String satir;
-            while ((satir = reader.readLine()) != null) {
-                satir = satir.trim();
-                if (satir.isEmpty()) {
-                    continue;
-                }
-
-                Kullanici k = satirDanKullaniciOlustur(satir);
-                if (k != null
-                        && k.getKullaniciAdi().equals(kullaniciAdi.trim())
-                        && k.getSifre().equals(sifre)) {
-                    return k;
-                }
-            }
-        } catch (IOException e) {
-            System.err.println("Kullanıcı girişi kontrol edilirken hata: " + e.getMessage());
-        }
-
-        return null;
-    }
-
-    // Bütçe veya diğer bilgileri güncellenen kullanıcının satırını dosyada kalıcı olarak günceller
-    public boolean kullaniciGuncelle(Kullanici guncelKullanici) {
-        dosyalariHazirla();
-
-        if (guncelKullanici == null || guncelKullanici.getKullaniciAdi() == null) {
-            System.err.println("Güncellenecek kullanıcı geçersiz.");
+    private boolean urunSepetteVarMi(int urunId, String urunAdi) {
+        if (aktifSepet == null || aktifSepet.bosMu()) {
             return false;
         }
-
-        List<String> tumSatirlar = new ArrayList<>();
-        boolean bulundu = false;
-
-        try (BufferedReader reader = new BufferedReader(new FileReader(kullanicilar))) {
-            String satir;
-            while ((satir = reader.readLine()) != null) {
-                String temiz = satir.trim();
-                if (temiz.isEmpty()) {
-                    continue;
-                }
-
-                String[] parcalar = temiz.split(";");
-                String kayitliAd = parcalar[0].trim();
-
-                if (kayitliAd.equalsIgnoreCase(guncelKullanici.getKullaniciAdi().trim())) {
-                    tumSatirlar.add(kullaniciSatirinaCevir(guncelKullanici));
-                    bulundu = true;
-                } else {
-                    tumSatirlar.add(temiz);
-                }
-            }
-        } catch (IOException e) {
-            System.err.println("Kullanıcılar okunurken hata: " + e.getMessage());
-            return false;
-        }
-
-        if (!bulundu) {
-            System.err.println("Güncellenecek kullanıcı bulunamadı: " + guncelKullanici.getKullaniciAdi());
-            return false;
-        }
-
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(kullanicilar, false))) {
-            for (String s : tumSatirlar) {
-                writer.write(s);
-                writer.newLine();
-            }
-            System.out.println("Kullanıcı bilgileri ve bütçesi güncellendi.");
-            return true;
-        } catch (IOException e) {
-            System.err.println("Kullanıcı dosyası güncellenirken hata: " + e.getMessage());
-            return false;
-        }
+        // Sepet sınıfında liste başını veya elemanları dolaşmaya uygun metot varsa doğrudan ona bağlayın;
+        // detay metni üzerinden kontrol için toString() / listeleme çıktısı taranır.
+        String sepetOzeti = aktifSepet.toString().toLowerCase();
+        String adKucuk = (urunAdi != null) ? urunAdi.trim().toLowerCase() : "";
+        boolean adVar = !adKucuk.isEmpty() && sepetOzeti.contains(adKucuk);
+        boolean idVar = urunId > 0 && sepetOzeti.matches(".*\\b" + urunId + "\\b.*");
+        return adVar || idVar;
     }
 
-    private Kullanici satirDanKullaniciOlustur(String satir) {
-        String[] parcalar = satir.split(";");
-        if (parcalar.length < 2) {
-            return null;
-        }
+    // ==================== 2. SİPARİŞ KUYRUĞU & SATIŞ ID ARAMA ====================
 
-        String ad = parcalar[0].trim();
-        String sifre = parcalar[1].trim();
-        double butce = 0.0;
+    private JPanel siparisPaneliOlustur() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        // 4. sütun (indeks 3) varsa bütçe olarak oku; eski 3 sütunlu yapıda varsayılan 0.0 kalır
-        if (parcalar.length >= 4) {
-            try {
-                butce = Double.parseDouble(parcalar[3].trim().replace(",", "."));
-            } catch (NumberFormatException e) {
-                butce = 0.0;
+        JPanel ustAramaPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        ustAramaPanel.setBorder(BorderFactory.createTitledBorder("Satış Numarası (Sipariş ID) ile Arama"));
+
+        txtSiparisIdAra = new JTextField(12);
+        JButton btnSiparisAra = new JButton("Sipariş Ara");
+        JButton btnListeyiYenile = new JButton("Kuyruğu Yenile");
+        JButton btnSiradakiIslemeAl = new JButton("Sıradaki Siparişi İşleme Al (Dequeue)");
+
+        btnSiparisAra.addActionListener(e -> siparisIdIleSorgula());
+        btnListeyiYenile.addActionListener(e -> siparisTablosunuYenile());
+        btnSiradakiIslemeAl.addActionListener(e -> siradakiSiparisiIslemeAl());
+
+        ustAramaPanel.add(new JLabel("Sipariş ID:"));
+        ustAramaPanel.add(txtSiparisIdAra);
+        ustAramaPanel.add(btnSiparisAra);
+        ustAramaPanel.add(btnListeyiYenile);
+        ustAramaPanel.add(btnSiradakiIslemeAl);
+
+        panel.add(ustAramaPanel, BorderLayout.NORTH);
+
+        siparisModel = new DefaultTableModel(
+                new Object[]{"Sipariş ID", "Müşteri", "Ürünler", "Toplam Tutar", "Durum"}, 0
+        ) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
             }
-        }
+        };
+        siparisTablosu = new JTable(siparisModel);
+        panel.add(new JScrollPane(siparisTablosu), BorderLayout.CENTER);
 
-        Kullanici k = new Kullanici(ad, sifre);
-        k.setButce(butce);
-        return k;
+        return panel;
     }
 
-    private String kullaniciSatirinaCevir(Kullanici k) {
-        // 4 sütun: kullaniciAdi;sifre;kullanici;butce
-        return k.getKullaniciAdi() + ";" + k.getSifre() + ";kullanici;" + k.getButce();
-    }
-
-    // ==================== SİPARİŞ & SATIŞ GEÇMİŞİ İŞLEMLERİ ====================
-
-    public void siparisleriKaydet(SiparisKuyrugu kuyruk) {
-        dosyalariHazirla();
-
-        if (kuyruk == null) {
-            System.err.println("Kaydedilecek sipariş kuyruğu null olamaz.");
+    private void siparisIdIleSorgula() {
+        String giris = txtSiparisIdAra.getText().trim();
+        if (giris.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Lütfen aranacak Sipariş ID değerini girin.", "Uyarı", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        SiparisKuyrugu geciciKuyruk = new SiparisKuyrugu();
+        try {
+            int arananId = Integer.parseInt(giris);
+            Siparis bulunan = dosyaYoneticisi.siparisIdIleAra(arananId, siparisKuyrugu);
 
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(siparisler, false))) {
-            while (!kuyruk.bosMu()) {
-                Siparis s = kuyruk.cikar();
-                if (s != null) {
-                    writer.write(s.toDosyaFormati());
-                    writer.newLine();
-                    geciciKuyruk.ekle(s);
-                }
+            if (bulunan == null) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        arananId + " numaralı sipariş aktif kuyrukta veya satış geçmişinde bulunamadı.",
+                        "Sonuç Bulunamadı",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+                return;
             }
 
-            while (!geciciKuyruk.bosMu()) {
-                kuyruk.ekle(geciciKuyruk.cikar());
-            }
+            siparisModel.setRowCount(0);
+            siparisModel.addRow(new Object[]{
+                    bulunan.getSiparisId(),
+                    bulunan.getKullaniciAdi(),
+                    bulunan.getUrunlerDetay(),
+                    String.format("%.2f TL", bulunan.getToplamTutar()),
+                    bulunan.getDurum()
+            });
 
-            System.out.println("Siparişler başarıyla kaydedildi.");
-        } catch (IOException e) {
-            System.err.println("Siparişler kaydedilirken hata: " + e.getMessage());
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Sipariş Bulundu:\n"
+                            + "ID: " + bulunan.getSiparisId() + "\n"
+                            + "Kullanıcı: " + bulunan.getKullaniciAdi() + "\n"
+                            + "Detay: " + bulunan.getUrunlerDetay() + "\n"
+                            + "Tutar: " + String.format("%.2f TL", bulunan.getToplamTutar()) + "\n"
+                            + "Durum: " + bulunan.getDurum(),
+                    "Sipariş Detayı",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Sipariş ID sayısal olmalıdır.", "Hata", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // Tek bir tamamlanan satışı dosyaya ekler (mevcut satırları silmeden)
-    public void tamamlananSatisEkle(Siparis satis) {
-        dosyalariHazirla();
-        if (satis == null) {
+    private void siradakiSiparisiIslemeAl() {
+        if (siparisKuyrugu.bosMu()) {
+            JOptionPane.showMessageDialog(this, "İşleme alınacak bekleyen sipariş bulunmuyor.", "Bilgi", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(siparisler, true))) {
-            writer.write(satis.toDosyaFormati());
-            writer.newLine();
-        } catch (IOException e) {
-            System.err.println("Tamamlanan satış kaydedilirken hata: " + e.getMessage());
+
+        Siparis siradaki = siparisKuyrugu.cikar();
+        if (siradaki != null) {
+            siradaki.setDurum("Tamamlandı");
+            dosyaYoneticisi.tamamlananSatisEkle(siradaki);
+            dosyaYoneticisi.siparisleriKaydet(siparisKuyrugu);
+            dosyaYoneticisi.logKaydet(aktifKullanici.getKullaniciAdi(), "Sipariş işleme alındı: #" + siradaki.getSiparisId());
+            siparisTablosunuYenile();
+            JOptionPane.showMessageDialog(
+                    this,
+                    "#" + siradaki.getSiparisId() + " numaralı sipariş işleme alındı ve tamamlandı.",
+                    "Sipariş İşlendi",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
         }
     }
 
-    public void siparisleriYukle(SiparisKuyrugu kuyruk) {
-        dosyalariHazirla();
+    // ==================== 3. RAPORLAR ====================
 
-        if (kuyruk == null) {
-            System.err.println("Yüklenecek sipariş kuyruğu null olamaz.");
+    private JPanel raporPaneliOlustur() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        JPanel butonlar = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JButton btnSatisRaporu = new JButton("Satış Özeti Raporu Oluştur");
+        JButton btnKritikStok = new JButton("Kritik Stok Raporu Oluştur");
+
+        txtRaporAlani = new JTextArea();
+        txtRaporAlani.setEditable(false);
+
+        btnSatisRaporu.addActionListener(e -> {
+            String rapor = raporYoneticisi.satisRaporuOlustur(siparisKuyrugu);
+            txtRaporAlani.setText(rapor);
+        });
+
+        btnKritikStok.addActionListener(e -> {
+            String rapor = raporYoneticisi.kritikStokRaporuOlustur(urunListesi);
+            txtRaporAlani.setText(rapor);
+        });
+
+        butonlar.add(btnSatisRaporu);
+        butonlar.add(btnKritikStok);
+
+        panel.add(butonlar, BorderLayout.NORTH);
+        panel.add(new JScrollPane(txtRaporAlani), BorderLayout.CENTER);
+        return panel;
+    }
+
+    // ==================== TABLO YENİLEME ====================
+
+    public void verileriYenile() {
+        urunTablosunuYenile();
+        siparisTablosunuYenile();
+    }
+
+    private void urunTablosunuYenile() {
+        if (urunModel == null) {
+            return;
+        }
+        urunModel.setRowCount(0);
+        Dugum gecici = urunListesi.getBas();
+        while (gecici != null) {
+            Urun u = gecici.veri;
+            if (u != null) {
+                urunModel.addRow(new Object[]{
+                        u.getId(),
+                        u.getAd(),
+                        u.getKategori(),
+                        u.getFiyat(),
+                        u.getStok()
+                });
+            }
+            gecici = gecici.sonraki;
+        }
+    }
+
+    private void siparisTablosunuYenile() {
+        if (siparisModel == null) {
+            return;
+        }
+        siparisModel.setRowCount(0);
+        if (siparisKuyrugu.bosMu()) {
             return;
         }
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(siparisler))) {
-            String satir;
-            while ((satir = reader.readLine()) != null) {
-                Siparis siparis = satirDanSiparisOlustur(satir);
-                if (siparis != null) {
-                    kuyruk.ekle(siparis);
-                }
-            }
-            System.out.println("Siparişler başarıyla yüklendi.");
-        } catch (IOException e) {
-            System.err.println("Siparişler yüklenirken hata: " + e.getMessage());
-        }
-    }
-
-    // siparisler.txt içindeki tüm kayıtları liste olarak döndürür
-    public List<Siparis> gecmisSatislariGetir() {
-        dosyalariHazirla();
-        List<Siparis> liste = new ArrayList<>();
-
-        try (BufferedReader reader = new BufferedReader(new FileReader(siparisler))) {
-            String satir;
-            while ((satir = reader.readLine()) != null) {
-                Siparis siparis = satirDanSiparisOlustur(satir);
-                if (siparis != null) {
-                    liste.add(siparis);
-                }
-            }
-        } catch (IOException e) {
-            System.err.println("Geçmiş satışlar okunurken hata: " + e.getMessage());
-        }
-
-        return liste;
-    }
-
-    // Satış Numarası (siparisId) ile hem aktif kuyrukta hem tamamlanmış satışlarda (siparisler.txt) arar
-    public Siparis siparisIdIleAra(int siparisId, SiparisKuyrugu aktifKuyruk) {
-        // 1. Aktif kuyruğu sırasını bozmadan tara
-        if (aktifKuyruk != null) {
-            SiparisKuyrugu gecici = new SiparisKuyrugu();
-            Siparis bulunan = null;
-
-            while (!aktifKuyruk.bosMu()) {
-                Siparis s = aktifKuyruk.cikar();
-                if (s != null && s.getSiparisId() == siparisId && bulunan == null) {
-                    bulunan = s;
-                }
+        SiparisKuyrugu gecici = new SiparisKuyrugu();
+        while (!siparisKuyrugu.bosMu()) {
+            Siparis s = siparisKuyrugu.cikar();
+            if (s != null) {
+                siparisModel.addRow(new Object[]{
+                        s.getSiparisId(),
+                        s.getKullaniciAdi(),
+                        s.getUrunlerDetay(),
+                        String.format("%.2f TL", s.getToplamTutar()),
+                        s.getDurum()
+                });
                 gecici.ekle(s);
             }
-            while (!gecici.bosMu()) {
-                aktifKuyruk.ekle(gecici.cikar());
-            }
-
-            if (bulunan != null) {
-                return bulunan;
-            }
         }
-
-        // 2. siparisler.txt içindeki tamamlanmış satışlarda ara
-        for (Siparis s : gecmisSatislariGetir()) {
-            if (s.getSiparisId() == siparisId) {
-                return s;
-            }
+        while (!gecici.bosMu()) {
+            siparisKuyrugu.ekle(gecici.cikar());
         }
-
-        return null;
-    }
-
-    // Ürün ID veya Ürün Adına göre aktif kuyruk ve siparisler.txt içinde kullanım var mı kontrol eder
-    public boolean urunSatislardaKullaniliyorMu(int urunId, String urunAdi, SiparisKuyrugu aktifKuyruk) {
-        String arananAd = (urunAdi != null) ? urunAdi.trim().toLowerCase() : "";
-        String idDeseni = String.valueOf(urunId);
-
-        // 1. Aktif kuyruk kontrolü
-        if (aktifKuyruk != null) {
-            SiparisKuyrugu gecici = new SiparisKuyrugu();
-            boolean bulundu = false;
-
-            while (!aktifKuyruk.bosMu()) {
-                Siparis s = aktifKuyruk.cikar();
-                if (s != null && siparisUrunIceriyorMu(s, urunId, idDeseni, arananAd)) {
-                    bulundu = true;
-                }
-                gecici.ekle(s);
-            }
-            while (!gecici.bosMu()) {
-                aktifKuyruk.ekle(gecici.cikar());
-            }
-
-            if (bulundu) {
-                return true;
-            }
-        }
-
-        // 2. Tamamlanmış satışlar (siparisler.txt) kontrolü
-        for (Siparis s : gecmisSatislariGetir()) {
-            if (siparisUrunIceriyorMu(s, urunId, idDeseni, arananAd)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // İlgili ürünün yer aldığı tüm siparişleri döndürür (admin sorgulama ekranları için)
-    public List<Siparis> uruneGoreSiparisleriGetir(int urunId, String urunAdi, SiparisKuyrugu aktifKuyruk) {
-        List<Siparis> eslesenler = new ArrayList<>();
-        String arananAd = (urunAdi != null) ? urunAdi.trim().toLowerCase() : "";
-        String idDeseni = String.valueOf(urunId);
-
-        if (aktifKuyruk != null) {
-            SiparisKuyrugu gecici = new SiparisKuyrugu();
-            while (!aktifKuyruk.bosMu()) {
-                Siparis s = aktifKuyruk.cikar();
-                if (s != null && siparisUrunIceriyorMu(s, urunId, idDeseni, arananAd)) {
-                    eslesenler.add(s);
-                }
-                gecici.ekle(s);
-            }
-            while (!gecici.bosMu()) {
-                aktifKuyruk.ekle(gecici.cikar());
-            }
-        }
-
-        for (Siparis s : gecmisSatislariGetir()) {
-            if (siparisUrunIceriyorMu(s, urunId, idDeseni, arananAd)) {
-                eslesenler.add(s);
-            }
-        }
-
-        return eslesenler;
-    }
-
-    private boolean siparisUrunIceriyorMu(Siparis s, int urunId, String idDeseni, String arananAd) {
-        if (s == null || s.getUrunlerDetay() == null) {
-            return false;
-        }
-        String detay = s.getUrunlerDetay().toLowerCase();
-
-        boolean adEslesiyor = !arananAd.isEmpty() && detay.contains(arananAd);
-        // "ID:5", "[5]", "5 -" veya tam sayı token olarak geçme durumlarını yakalar
-        boolean idEslesiyor = urunId > 0 && detay.matches(".*\\b" + idDeseni + "\\b.*");
-
-        return adEslesiyor || idEslesiyor;
-    }
-
-    private Siparis satirDanSiparisOlustur(String satir) {
-        if (satir == null) {
-            return null;
-        }
-        String temiz = satir.trim();
-        if (temiz.isEmpty()) {
-            return null;
-        }
-
-        String[] parcalar = temiz.split(";");
-        if (parcalar.length >= 4) {
-            try {
-                int siparisId = Integer.parseInt(parcalar[0].trim());
-                String kullaniciAdi = parcalar[1].trim();
-                String urunlerDetay = parcalar[2].trim();
-                double toplamTutar = Double.parseDouble(parcalar[3].trim().replace(",", "."));
-                return new Siparis(siparisId, kullaniciAdi, urunlerDetay, toplamTutar);
-            } catch (NumberFormatException e) {
-                System.err.println("Sipariş satırı ayrıştırılamadı: " + temiz);
-            }
-        }
-        return null;
     }
 }
