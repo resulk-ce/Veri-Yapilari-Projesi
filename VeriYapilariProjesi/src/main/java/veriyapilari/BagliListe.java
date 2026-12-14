@@ -18,7 +18,7 @@ public static class Dugum {
         }
     }
 
-    private Dugum bas;
+    Dugum bas;
 
     public BagliListe() {
         this.bas = null;
@@ -143,6 +143,36 @@ public static class Dugum {
                     Urun geciciUrun = mevcut.veri;
                     mevcut.veri = mevcut.sonraki.veri;
                     mevcut.sonraki.veri = geciciUrun;
+                    degisti = true;
+                }
+                mevcut = mevcut.sonraki;
+            }
+        } while (degisti);
+    }
+    // 3. Aşama: Ürünleri adına göre alfabetik sıralama (A-Z veya Z-A)
+    // 3. Aşama: Ürünleri adına göre alfabetik sıralama (A-Z veya Z-A)
+    public void adaGoreSirala(boolean aDanZye) {
+        if (bas == null || bas.sonraki == null) {
+            return;
+        }
+
+        boolean degisti;
+        do {
+            degisti = false;
+            Dugum mevcut = bas;
+
+            while (mevcut.sonraki != null) {
+                String ad1 = mevcut.veri.getAd();
+                String ad2 = mevcut.sonraki.veri.getAd();
+
+                int karsilastirma = ad1.compareToIgnoreCase(ad2);
+
+                // aDanZye true ise A-Z (karsilastirma > 0 iken yer değiştir)
+                // aDanZye false ise Z-A (karsilastirma < 0 iken yer değiştir)
+                if ((aDanZye && karsilastirma > 0) || (!aDanZye && karsilastirma < 0)) {
+                    Urun gecici = mevcut.veri;
+                    mevcut.veri = mevcut.sonraki.veri;
+                    mevcut.sonraki.veri = gecici;
                     degisti = true;
                 }
                 mevcut = mevcut.sonraki;
