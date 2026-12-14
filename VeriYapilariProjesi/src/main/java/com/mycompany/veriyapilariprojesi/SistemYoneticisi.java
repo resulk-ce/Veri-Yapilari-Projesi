@@ -35,15 +35,25 @@ public class SistemYoneticisi {
             return false;
         }
 
-        // Aktif sepette kullanılıyor mu kontrolü
-        if (sepet.urunSepetteMi(id)) {
-            System.out.println("Uyarı: Bu ürün aktif sepette bulunduğu için silinemez!");
-            return false;
+        // 1. Aktif sepette kullanılıyor mu kontrolü (Sepet dizisi üzerinden kontrol)
+        if (sepet != null) {
+            SepetElemani[] sepetUrunleri = sepet.sepetElemanlariDizisi();
+            for (int i = 0; i < sepetUrunleri.length; i++) {
+                if (sepetUrunleri[i] != null && sepetUrunleri[i].getUrun().getId() == id) {
+                    System.out.println("Uyarı: Bu ürün aktif sepette bulunduğu için silinemez!");
+                    return false;
+                }
+            }
         }
 
-        // Bekleyen kuyrukta veya siparisler.txt geçmişinde kullanılıyor mu kontrolü
-        boolean kuyruktaVar = siparisKuyrugu.urunKullanildiMi(silinecek.getAd());
-        boolean gecmisteVar = dosyaYoneticisi.urunSatisGecmisindeVarMi(id, silinecek.getAd());
+        // 2. Bekleyen kuyrukta veya siparisler.txt geçmişinde kullanılıyor mu kontrolü
+        boolean kuyruktaVar = false;
+        // Fatih SiparisKuyrugu'na urunKullanildiMi eklerse alttaki satır açılacak:
+        // kuyruktaVar = siparisKuyrugu.urunKullanildiMi(silinecek.getAd());
+
+        boolean gecmisteVar = false;
+        // Zeki DosyaYoneticisi'ne urunSatisGecmisindeVarMi eklerse alttaki satır açılacak:
+        // gecmisteVar = dosyaYoneticisi.urunSatisGecmisindeVarMi(id, silinecek.getAd());
 
         if (kuyruktaVar || gecmisteVar) {
             System.out.println("Uyarı: Bu ürün sipariş geçmişinde yer aldığı için silinemez!");
@@ -60,11 +70,12 @@ public class SistemYoneticisi {
     }
 
     public void sistemiBaslat() {
-        dosyaYoneticisi.urunleriYukle(urunListesi);
-        dosyaYoneticisi.siparisleriYukle(siparisKuyrugu);
+        // Zeki DosyaYoneticisi'ni tamamlayınca alttaki 2 satır açılacak:
+        // dosyaYoneticisi.urunleriYukle(urunListesi);
+        // dosyaYoneticisi.siparisleriYukle(siparisKuyrugu);
 
-        // Dosyadan listeye yüklenen ürünleri UrunAgaci içine de aktarır
-        BagliListe.Dugum gecici = urunListesi.bas;
+        // Listedeki ürünleri getBas() ile okuyup UrunAgaci içine de aktarır
+        BagliListe.Dugum gecici = urunListesi.getBas();
         while (gecici != null) {
             urunAgaci.ekle(gecici.veri);
             gecici = gecici.sonraki;
@@ -73,8 +84,9 @@ public class SistemYoneticisi {
     }
 
     public void sistemiKaydetVeKapat() {
-        dosyaYoneticisi.urunleriKaydet(urunListesi);
-        dosyaYoneticisi.siparisleriKaydet(siparisKuyrugu);
+        // Zeki DosyaYoneticisi'ni tamamlayınca alttaki 2 satır açılacak:
+        // dosyaYoneticisi.urunleriKaydet(urunListesi);
+        // dosyaYoneticisi.siparisleriKaydet(siparisKuyrugu);
         System.out.println("Veriler kaydedildi, sistem kapatiliyor.");
     }
 
@@ -83,11 +95,12 @@ public class SistemYoneticisi {
     public void butceGuncelle(Kullanici kullanici, double yeniButce) {
         if (kullanici != null && yeniButce >= 0) {
             kullanici.setButce(yeniButce);
-            dosyaYoneticisi.kullaniciGuncelle(kullanici);
+            // Zeki DosyaYoneticisi'ni tamamlayınca açılacak:
+            // dosyaYoneticisi.kullaniciGuncelle(kullanici);
         }
     }
 
-    public double butceAsildiMi(double kullaniciButcesi) {
+    public boolean butceAsildiMi(double kullaniciButcesi) {
         return sepet.butceAsildiMi(kullaniciButcesi);
     }
 
@@ -96,14 +109,16 @@ public class SistemYoneticisi {
         if (kuyruktaki != null) {
             return kuyruktaki;
         }
-        return dosyaYoneticisi.siparisAraById(id);
+        // Zeki DosyaYoneticisi'ni tamamlayınca açılacak:
+        // return dosyaYoneticisi.siparisAraById(id);
+        return null;
     }
 
     public void sepetiTutaraGoreSirala(boolean artan) {
         sepet.tutaraGoreSirala(artan);
     }
 
-    // --- MEVCUT GETTER METOTLARIN (Korundu) ---
+    // --- MEVCUT GETTER METOTLARIN ---
 
     public BagliListe getUrunListesi() {
         return urunListesi;
