@@ -1,4 +1,3 @@
-
 package com.mycompany.veriyapilariprojesi;
 
 import varliklar.*;
@@ -28,7 +27,7 @@ public class SistemYoneticisi {
         urunAgaci.ekle(yeniUrun);
     }
 
-    // 3. Aşama: Sepette veya satış geçmişinde kullanılan ürünün silinmesini engeller
+    // 3. Aşama: Sepette, aktif kuyrukta veya satış geçmişinde kullanılan ürünün silinmesini engeller
     public boolean urunSil(int id) {
         Urun silinecek = urunAgaci.idIleAra(id);
         if (silinecek == null) {
@@ -46,17 +45,13 @@ public class SistemYoneticisi {
             }
         }
 
-        // 2. Bekleyen kuyrukta veya siparisler.txt geçmişinde kullanılıyor mu kontrolü
-        boolean kuyruktaVar = false;
-        // Fatih SiparisKuyrugu'na urunKullanildiMi eklerse alttaki satır açılacak:
-        // kuyruktaVar = siparisKuyrugu.urunKullanildiMi(silinecek.getAd());
+        // 2. Hem bekleyen siparisKuyrugu hem de dosya geçmişi tek metotla kontrol ediliyor
+        boolean satislardaKullaniliyor = dosyaYoneticisi.urunSatislardaKullaniliyorMu(
+                id, silinecek.getAd(), siparisKuyrugu
+        );
 
-        boolean gecmisteVar = false;
-        // Zeki DosyaYoneticisi'ne urunSatisGecmisindeVarMi eklerse alttaki satır açılacak:
-        // gecmisteVar = dosyaYoneticisi.urunSatisGecmisindeVarMi(id, silinecek.getAd());
-
-        if (kuyruktaVar || gecmisteVar) {
-            System.out.println("Uyarı: Bu ürün sipariş geçmişinde yer aldığı için silinemez!");
+        if (satislardaKullaniliyor) {
+            System.out.println("Uyarı: Bu ürün aktif siparişlerde veya satış geçmişinde yer aldığı için silinemez!");
             return false;
         }
 
@@ -70,9 +65,8 @@ public class SistemYoneticisi {
     }
 
     public void sistemiBaslat() {
-        // Zeki DosyaYoneticisi'ni tamamlayınca alttaki 2 satır açılacak:
-        // dosyaYoneticisi.urunleriYukle(urunListesi);
-        // dosyaYoneticisi.siparisleriYukle(siparisKuyrugu);
+        dosyaYoneticisi.urunleriYukle(urunListesi);
+        dosyaYoneticisi.siparisleriYukle(siparisKuyrugu);
 
         // Listedeki ürünleri getBas() ile okuyup UrunAgaci içine de aktarır
         BagliListe.Dugum gecici = urunListesi.getBas();
@@ -84,9 +78,8 @@ public class SistemYoneticisi {
     }
 
     public void sistemiKaydetVeKapat() {
-        // Zeki DosyaYoneticisi'ni tamamlayınca alttaki 2 satır açılacak:
-        // dosyaYoneticisi.urunleriKaydet(urunListesi);
-        // dosyaYoneticisi.siparisleriKaydet(siparisKuyrugu);
+        dosyaYoneticisi.urunleriKaydet(urunListesi);
+        dosyaYoneticisi.siparisleriKaydet(siparisKuyrugu);
         System.out.println("Veriler kaydedildi, sistem kapatiliyor.");
     }
 
@@ -95,8 +88,7 @@ public class SistemYoneticisi {
     public void butceGuncelle(Kullanici kullanici, double yeniButce) {
         if (kullanici != null && yeniButce >= 0) {
             kullanici.setButce(yeniButce);
-            // Zeki DosyaYoneticisi'ni tamamlayınca açılacak:
-            // dosyaYoneticisi.kullaniciGuncelle(kullanici);
+            dosyaYoneticisi.kullaniciGuncelle(kullanici);
         }
     }
 
@@ -105,13 +97,8 @@ public class SistemYoneticisi {
     }
 
     public Siparis siparisAraById(int id) {
-        Siparis kuyruktaki = siparisKuyrugu.siparisAraById(id);
-        if (kuyruktaki != null) {
-            return kuyruktaki;
-        }
-        // Zeki DosyaYoneticisi'ni tamamlayınca açılacak:
-        // return dosyaYoneticisi.siparisAraById(id);
-        return null;
+        // Zeki'nin metodu hem aktif siparisKuyrugu'nu hem de geçmiş dosyaları sırayla arar
+        return dosyaYoneticisi.siparisIdIleAra(id, siparisKuyrugu);
     }
 
     public void sepetiTutaraGoreSirala(boolean artan) {

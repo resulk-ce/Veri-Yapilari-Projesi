@@ -13,7 +13,7 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
-import kuyruk.SiparisKuyrugu;
+import veriyapilari.SiparisKuyrugu;
 import varliklar.Kullanici;
 import varliklar.Siparis;
 import varliklar.Urun;
@@ -337,9 +337,7 @@ public class DosyaYoneticisi {
                     }
 
                     if (kayitliKullaniciAdi.equals(kullaniciAdi.trim()) && kayitliSifre.equals(sifre)) {
-                        Kullanici kullanici = new Kullanici(kayitliKullaniciAdi, kayitliSifre);
-                        kullanici.setRol(kayitliRol);
-                        kullanici.setButce(kayitliButce);
+                       Kullanici kullanici = new Kullanici(kayitliKullaniciAdi, kayitliSifre, kayitliRol, kayitliButce);
                         return kullanici;
                     }
                 }
@@ -366,16 +364,16 @@ public class DosyaYoneticisi {
 
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(siparisler, false))) {
             while (!kuyruk.bosMu()) {
-                Siparis s = kuyruk.cikar();
+                Siparis s = kuyruk.dequeue();
                 if (s != null) {
                     writer.write(s.toDosyaFormati());
                     writer.newLine();
-                    geciciKuyruk.ekle(s);
+                    geciciKuyruk.enqueue(s);
                 }
             }
 
             while (!geciciKuyruk.bosMu()) {                     //* Kuyruğu eski sırasıyla geri doldur
-                kuyruk.ekle(geciciKuyruk.cikar());
+               kuyruk.enqueue(geciciKuyruk.dequeue());
             }
 
             System.out.println("Siparişler başarıyla kaydedildi.");
@@ -419,7 +417,7 @@ public class DosyaYoneticisi {
                     if (parcalar.length >= 5 && !parcalar[4].trim().isEmpty()) {
                         siparis.setDurum(parcalar[4].trim());
                     }
-                    kuyruk.ekle(siparis);
+                    kuyruk.enqueue(siparis);
                 } catch (NumberFormatException ex) {
                     System.err.println("Sipariş satırında sayısal hata (satır " + satirNo + "): " + satir);
                 }
@@ -455,17 +453,17 @@ public class DosyaYoneticisi {
             Siparis bulunan = null;
 
             while (!aktifKuyruk.bosMu()) {
-                Siparis s = aktifKuyruk.cikar();
+                Siparis s = aktifKuyruk.dequeue();
                 if (s != null) {
                     if (bulunan == null && s.getSiparisId() == siparisId) {
                         bulunan = s;
                     }
-                    gecici.ekle(s);
+                    gecici.enqueue(s);
                 }
             }
 
             while (!gecici.bosMu()) {
-                aktifKuyruk.ekle(gecici.cikar());
+                aktifKuyruk.enqueue(gecici.dequeue());
             }
 
             if (bulunan != null) {
@@ -492,17 +490,17 @@ public class DosyaYoneticisi {
             boolean bulundu = false;
 
             while (!aktifKuyruk.bosMu()) {
-                Siparis s = aktifKuyruk.cikar();
+                Siparis s = aktifKuyruk.dequeue();
                 if (s != null) {
                     if (siparisUrunIceriyorMu(s, urunId, adKucuk)) {
                         bulundu = true;
                     }
-                    gecici.ekle(s);
+                    gecici.enqueue(s);
                 }
             }
 
             while (!gecici.bosMu()) {
-                aktifKuyruk.ekle(gecici.cikar());
+                aktifKuyruk.enqueue(gecici.dequeue());
             }
 
             if (bulundu) {
@@ -556,7 +554,7 @@ public class DosyaYoneticisi {
 
     //* Sipariş detayında ürün adı veya ID geçip geçmediğini denetler
     private boolean siparisUrunIceriyorMu(Siparis s, int urunId, String adKucuk) {
-        String detay = (s.getUrunlerDetay() != null) ? s.getUrunlerDetay().toLowerCase() : "";
+       String detay = (s.getUrunOzeti() != null) ? s.getUrunOzeti().toLowerCase() : "";
         boolean adEslesmesi = !adKucuk.isEmpty() && detay.contains(adKucuk);
         boolean idEslesmesi = urunId > 0 && detay.matches(".*\\b" + urunId + "\\b.*");
         return adEslesmesi || idEslesmesi;
