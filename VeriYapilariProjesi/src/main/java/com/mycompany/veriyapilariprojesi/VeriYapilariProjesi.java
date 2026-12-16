@@ -24,6 +24,7 @@ public class VeriYapilariProjesi {
         Urun u2 = new Urun(102, "Kablosuz Mouse", "Elektronik", 450.0, 25);
         Urun u3 = new Urun(103, "Oyuncu Kulaklığı", "Aksesuar", 1200.0, 10);
         Urun u4 = new Urun(104, "Klavye Bilek Desteği", "Aksesuar", 250.0, 30);
+        Urun u5 = new Urun(105, "Kablosuz Kulaklık", "Elektronik", 2000.0, 50);
 
         urunListesi.ekle(u1);
         urunListesi.ekle(u2);

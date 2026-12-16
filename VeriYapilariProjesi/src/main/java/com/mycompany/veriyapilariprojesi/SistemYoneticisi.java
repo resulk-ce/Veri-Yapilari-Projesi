@@ -104,6 +104,9 @@ public class SistemYoneticisi {
     public void sepetiTutaraGoreSirala(boolean artan) {
         sepet.tutaraGoreSirala(artan);
     }
+    public void adaGoreSirala(boolean aDanZye) {
+    urunListesi.adaGoreSirala(aDanZye);
+}
 
     // --- MEVCUT GETTER METOTLARIN ---
 
