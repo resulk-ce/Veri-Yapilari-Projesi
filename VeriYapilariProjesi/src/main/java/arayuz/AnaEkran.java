@@ -1347,24 +1347,38 @@ public class AnaEkran extends JFrame {
         urunKartIzgarasi.removeAll();
 
         String aranan = txtArama.getText().trim().toLowerCase();
+        List<Integer> gosterilenIdler = new ArrayList<>();
+        List<String> gosterilenAdlar = new ArrayList<>();
 
         BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
         while (gecici != null) {
             Urun urun = gecici.veri;
+            if (urun != null) {
+                String normAd = urun.getAd() == null ? "" : urun.getAd().trim().toLowerCase();
+                boolean zatenVar = gosterilenIdler.contains(urun.getId())
+                        || (!normAd.isEmpty() && gosterilenAdlar.contains(normAd));
 
-            boolean aramaUyuyor = aranan.isEmpty()
-                    || urun.getAd().toLowerCase().contains(aranan)
-                    || String.valueOf(urun.getId()).equals(aranan);
-            boolean kategoriUyuyor = seciliKategori == null
-                    || seciliKategori.equals(TUMU)
-                    || urun.getKategori().equalsIgnoreCase(seciliKategori);
+                if (!zatenVar) {
+                    gosterilenIdler.add(urun.getId());
+                    if (!normAd.isEmpty()) {
+                        gosterilenAdlar.add(normAd);
+                    }
 
-            if (aramaUyuyor && kategoriUyuyor) {
-                tabloModeli.addRow(new Object[]{
-                        urun.getId(), urun.getAd(), urun.getKategori(),
-                        Tema.para(urun.getFiyat()), urun.getStok()
-                });
-                urunKartIzgarasi.add(urunKartiOlustur(urun));
+                    boolean aramaUyuyor = aranan.isEmpty()
+                            || normAd.contains(aranan)
+                            || String.valueOf(urun.getId()).equals(aranan);
+                    boolean kategoriUyuyor = seciliKategori == null
+                            || seciliKategori.equals(TUMU)
+                            || urun.getKategori().equalsIgnoreCase(seciliKategori);
+
+                    if (aramaUyuyor && kategoriUyuyor) {
+                        tabloModeli.addRow(new Object[]{
+                                urun.getId(), urun.getAd(), urun.getKategori(),
+                                Tema.para(urun.getFiyat()), urun.getStok()
+                        });
+                        urunKartIzgarasi.add(urunKartiOlustur(urun));
+                    }
+                }
             }
             gecici = gecici.sonraki;
         }
@@ -1396,6 +1410,7 @@ public class AnaEkran extends JFrame {
 
     private void butceEtiketiniYenile() {
     }
+
 
     private void sepetButonunuYenile() {
         btnSepet.setText("Sepet (" + sepet.elemanSayisi() + ")");
