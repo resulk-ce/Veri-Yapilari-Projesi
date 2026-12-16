@@ -26,10 +26,12 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -163,12 +165,129 @@ public class AnaEkran extends JFrame {
         java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(
                 disTiklamaDinleyici, java.awt.AWTEvent.MOUSE_EVENT_MASK);
 
+        baslangicUrunFotolariniHazirla();
         kategorileriDoldur();
         tabloyuDoldur();
         butceEtiketiniYenile();
         sepetButonunuYenile();
         validate();
         yerlesimiGuncelle();
+    }
+
+    private void baslangicUrunFotolariniHazirla() {
+        File klasor = new File("urunler");
+        if (!klasor.exists()) {
+            klasor.mkdirs();
+        }
+        if (sistem == null || sistem.getUrunListesi() == null) {
+            return;
+        }
+        BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
+        while (gecici != null) {
+            Urun u = gecici.veri;
+            if (u != null && u.getId() <= 104) {
+                File pngDosya = new File(klasor, u.getId() + ".png");
+                File jpgDosya = new File(klasor, u.getId() + ".jpg");
+                if (!pngDosya.exists() && !jpgDosya.exists()) {
+                    BufferedImage foto = urunFotografiOlustur(u);
+                    try {
+                        ImageIO.write(foto, "png", pngDosya);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            gecici = gecici.sonraki;
+        }
+    }
+
+    private BufferedImage urunFotografiOlustur(Urun u) {
+        int w = 320;
+        int h = 220;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = img.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        String ad = u.getAd() == null ? "" : u.getAd().toLowerCase();
+        Color bg1;
+        Color bg2;
+        if (ad.contains("klavye") && ad.contains("bilek")) {
+            bg1 = new Color(36, 42, 58);
+            bg2 = new Color(66, 54, 92);
+        } else if (ad.contains("klavye")) {
+            bg1 = new Color(28, 32, 46);
+            bg2 = new Color(54, 62, 88);
+        } else if (ad.contains("mouse")) {
+            bg1 = new Color(34, 38, 52);
+            bg2 = new Color(76, 62, 108);
+        } else {
+            bg1 = new Color(42, 34, 58);
+            bg2 = new Color(86, 56, 78);
+        }
+
+        g2.setPaint(new GradientPaint(0, 0, bg1, w, h, bg2));
+        g2.fillRect(0, 0, w, h);
+
+        g2.setColor(new Color(255, 255, 255, 18));
+        g2.fillOval(w - 95, -35, 140, 140);
+        g2.fillOval(-35, h - 85, 130, 130);
+
+        int cx = w / 2;
+        int cy = h / 2 - 6;
+
+        if (ad.contains("klavye") && ad.contains("bilek")) {
+            g2.setColor(new Color(22, 25, 36));
+            g2.fill(new RoundRectangle2D.Float(cx - 88, cy - 28, 176, 44, 10, 10));
+            g2.setColor(new Color(238, 242, 250));
+            for (int r = 0; r < 2; r++) {
+                for (int c = 0; c < 10; c++) {
+                    g2.fill(new RoundRectangle2D.Float(cx - 78 + c * 16, cy - 20 + r * 15, 12, 11, 3, 3));
+                }
+            }
+            g2.setPaint(new GradientPaint(cx - 88, cy + 20, new Color(244, 143, 128), cx + 88, cy + 44, new Color(188, 112, 142)));
+            g2.fill(new RoundRectangle2D.Float(cx - 88, cy + 20, 176, 22, 10, 10));
+        } else if (ad.contains("klavye")) {
+            g2.setColor(new Color(20, 23, 33));
+            g2.fill(new RoundRectangle2D.Float(cx - 92, cy - 32, 184, 64, 12, 12));
+            Color[] tusRenkleri = {
+                    new Color(244, 143, 128), new Color(168, 182, 240), new Color(248, 250, 252)
+            };
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 11; c++) {
+                    Color kr = (r == 0 && c == 0) ? tusRenkleri[0]
+                            : ((r == 1 && c == 10) ? tusRenkleri[1] : tusRenkleri[2]);
+                    g2.setColor(kr);
+                    g2.fill(new RoundRectangle2D.Float(cx - 81 + c * 15, cy - 23 + r * 16, 11, 11, 3, 3));
+                }
+            }
+        } else if (ad.contains("mouse")) {
+            g2.setColor(new Color(18, 20, 30));
+            g2.fill(new RoundRectangle2D.Float(cx - 38, cy - 54, 76, 108, 38, 38));
+            g2.setStroke(new BasicStroke(2.5f));
+            g2.setColor(new Color(110, 122, 168));
+            g2.drawLine(cx, cy - 52, cx, cy - 6);
+            g2.drawLine(cx - 36, cy - 6, cx + 36, cy - 6);
+            g2.setColor(new Color(244, 143, 128));
+            g2.fill(new RoundRectangle2D.Float(cx - 5, cy - 38, 10, 24, 5, 5));
+        } else {
+            g2.setStroke(new BasicStroke(11f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setColor(new Color(235, 238, 248));
+            g2.drawArc(cx - 50, cy - 54, 100, 82, 0, 180);
+            g2.setColor(new Color(244, 143, 128));
+            g2.fill(new RoundRectangle2D.Float(cx - 64, cy - 16, 24, 52, 12, 12));
+            g2.fill(new RoundRectangle2D.Float(cx + 40, cy - 16, 24, 52, 12, 12));
+            g2.setColor(new Color(32, 36, 50));
+            g2.fill(new RoundRectangle2D.Float(cx - 56, cy - 8, 8, 36, 4, 4));
+            g2.fill(new RoundRectangle2D.Float(cx + 48, cy - 8, 8, 36, 4, 4));
+        }
+
+        g2.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        g2.setColor(new Color(255, 255, 255, 220));
+        String etiket = u.getAd() == null ? "" : u.getAd();
+        int metinW = g2.getFontMetrics().stringWidth(etiket);
+        g2.drawString(etiket, Math.max(12, (w - metinW) / 2), h - 14);
+
+        g2.dispose();
+        return img;
     }
 
     private boolean saticiMi() {
@@ -459,7 +578,7 @@ public class AnaEkran extends JFrame {
                 g2.setClip(new Ellipse2D.Float(0, 0, d, d));
 
                 if (hariciAvatar != null) {
-                    g2.drawImage(hariciAvatar, 0, 0, d, d, this);
+                    orantiIleCiz(g2, hariciAvatar, 0, 0, d, d, this);
                 } else {
                     g2.setPaint(new GradientPaint(0, 0, new Color(118, 102, 168), d, d, new Color(244, 143, 128)));
                     g2.fillOval(0, 0, d, d);
@@ -886,7 +1005,7 @@ public class AnaEkran extends JFrame {
 
                 if (hariciBanner != null) {
                     int imgW = (int) (w * 0.42);
-                    g2.drawImage(hariciBanner, w - imgW, 0, imgW, h, this);
+                    orantiIleCiz(g2, hariciBanner, w - imgW, 0, imgW, h, this);
                 } else {
                     kampusOgrencileriSahnesiniCiz(g2, (int) (w * 0.56), 0, (int) (w * 0.44), h);
                 }
@@ -1102,6 +1221,7 @@ public class AnaEkran extends JFrame {
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
                 int w = getWidth();
                 int h = getHeight();
@@ -1110,9 +1230,10 @@ public class AnaEkran extends JFrame {
 
                 if (harici != null) {
                     int pad = 8;
-                    g2.drawImage(harici, pad, pad, w - pad * 2, h - pad * 2, this);
+                    orantiIleCiz(g2, harici, pad, pad, w - pad * 2, h - pad * 2, this);
                 } else {
-                    urunGrafikCiz(g2, urun, w, h);
+                    g2.setColor(new Color(235, 232, 246));
+                    g2.fill(new RoundRectangle2D.Float(10, 10, w - 20, h - 20, 12, 12));
                 }
                 g2.dispose();
             }
@@ -1248,51 +1369,19 @@ public class AnaEkran extends JFrame {
         return kart;
     }
 
-    private void urunGrafikCiz(Graphics2D g2, Urun urun, int w, int h) {
-        String adKucuk = urun.getAd().toLowerCase();
-        int cx = w / 2;
-        int cy = h / 2;
-
-        if (adKucuk.contains("kulaklık") || adKucuk.contains("kulaklik")) {
-            g2.setColor(new Color(55, 58, 66));
-            g2.setStroke(new BasicStroke(6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.drawArc(cx - 26, cy - 30, 52, 44, 0, 180);
-            g2.fillRoundRect(cx - 32, cy - 8, 12, 26, 6, 6);
-            g2.fillRoundRect(cx + 20, cy - 8, 12, 26, 6, 6);
-            g2.setColor(new Color(185, 145, 95));
-            g2.fillRoundRect(cx - 28, cy - 4, 4, 18, 2, 2);
-            g2.fillRoundRect(cx + 24, cy - 4, 4, 18, 2, 2);
-        } else if (adKucuk.contains("kitap") || adKucuk.contains("defter") || adKucuk.contains("algoritma")) {
-            g2.setColor(new Color(72, 68, 118));
-            g2.fillRoundRect(cx - 26, cy - 32, 52, 64, 5, 5);
-            g2.setColor(new Color(235, 232, 245));
-            g2.fillRect(cx - 21, cy - 27, 43, 54);
-            g2.setColor(new Color(95, 85, 150));
-            g2.setFont(new Font("Segoe UI", Font.BOLD, 9));
-            g2.drawString("NOVA", cx - 14, cy - 10);
-            g2.drawString("KITAP", cx - 15, cy + 3);
-        } else if (adKucuk.contains("çanta") || adKucuk.contains("canta")) {
-            g2.setColor(new Color(45, 50, 58));
-            g2.fillRoundRect(cx - 24, cy - 22, 48, 52, 12, 12);
-            g2.setColor(new Color(75, 82, 92));
-            g2.fillRoundRect(cx - 15, cy - 4, 30, 24, 7, 7);
-            g2.setStroke(new BasicStroke(3f));
-            g2.drawArc(cx - 11, cy - 32, 22, 16, 0, 180);
-        } else if (adKucuk.contains("mouse") || adKucuk.contains("fare")) {
-            g2.setColor(new Color(88, 92, 102));
-            g2.fillRoundRect(cx - 20, cy - 28, 40, 56, 20, 20);
-            g2.setColor(new Color(55, 58, 66));
-            g2.fillRoundRect(cx - 2, cy - 20, 4, 15, 2, 2);
-        } else {
-            g2.setColor(new Color(65, 70, 82));
-            g2.fillRoundRect(cx - 36, cy - 18, 72, 36, 8, 8);
-            g2.setColor(new Color(220, 224, 232));
-            for (int r = 0; r < 2; r++) {
-                for (int c = 0; c < 6; c++) {
-                    g2.fillRect(cx - 29 + c * 10, cy - 11 + r * 10, 7, 7);
-                }
-            }
+    private void orantiIleCiz(Graphics2D g2, Image img, int x, int y, int maxW, int maxH, Component obs) {
+        int iw = img.getWidth(obs);
+        int ih = img.getHeight(obs);
+        if (iw <= 0 || ih <= 0 || maxW <= 0 || maxH <= 0) {
+            g2.drawImage(img, x, y, maxW, maxH, obs);
+            return;
         }
+        double oran = Math.min((double) maxW / iw, (double) maxH / ih);
+        int cw = Math.max(1, (int) Math.round(iw * oran));
+        int ch = Math.max(1, (int) Math.round(ih * oran));
+        int cx = x + (maxW - cw) / 2;
+        int cy = y + (maxH - ch) / 2;
+        g2.drawImage(img, cx, cy, cw, ch, obs);
     }
 
     private Image hariciResimYukle(String yol1, String yol2) {

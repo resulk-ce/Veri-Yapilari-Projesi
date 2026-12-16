@@ -155,7 +155,6 @@ public class GirisEkrani extends JFrame {
         new KayitEkrani(this).setVisible(true);
     }
 
-
     public static void main(String[] args) {
         Tema.temaYukle();
         SwingUtilities.invokeLater(() -> {
