@@ -3,10 +3,10 @@ package varliklar;
 
 
 public class Urun {
-    
 
 
-   private int id;
+
+    private int id;
     private String ad;
     private String kategori;
     private double fiyat;
@@ -88,5 +88,4 @@ public class Urun {
         return "ID: " + id + " | Ürün: " + ad + " | Kategori: " + kategori
                 + " | Fiyat: " + fiyat + " TL | Stok: " + stok;
     }
-} 
-
+}
