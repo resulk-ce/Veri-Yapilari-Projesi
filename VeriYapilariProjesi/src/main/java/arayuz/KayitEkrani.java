@@ -36,7 +36,7 @@ public class KayitEkrani extends JDialog {
     public KayitEkrani(JFrame sahip) {
         super(sahip, "Yeni Hesap Kaydı", true);
 
-        setSize(440, 560);
+        setSize(440, 595);
         setResizable(false);
         setLocationRelativeTo(sahip);
 
@@ -60,6 +60,9 @@ public class KayitEkrani extends JDialog {
         Tema.alanAyarla(txtSifre);
         Tema.alanAyarla(txtSifreTekrar);
         Tema.alanAyarla(txtButce);
+
+        JLabel lblAdIpucu = silikIpucu("En az 6 karakter olmalıdır.");
+        JLabel lblSifreIpucu = silikIpucu("En az 4 karakter olmalıdır.");
 
         JPanel rolSecimPaneli = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         rolSecimPaneli.setOpaque(false);
@@ -100,11 +103,19 @@ public class KayitEkrani extends JDialog {
         panel.add(etiket("Kullanıcı Adı"), g);
         g.gridy = satir++;
         panel.add(txtAd, g);
+        g.gridy = satir++;
+        g.insets = new Insets(0, 20, 4, 20);
+        panel.add(lblAdIpucu, g);
+        g.insets = new Insets(3, 20, 3, 20);
 
         g.gridy = satir++;
         panel.add(etiket("Şifre"), g);
         g.gridy = satir++;
         panel.add(txtSifre, g);
+        g.gridy = satir++;
+        g.insets = new Insets(0, 20, 4, 20);
+        panel.add(lblSifreIpucu, g);
+        g.insets = new Insets(3, 20, 3, 20);
 
         g.gridy = satir++;
         panel.add(etiket("Şifre Tekrar"), g);
@@ -177,6 +188,13 @@ public class KayitEkrani extends JDialog {
         return l;
     }
 
+    private JLabel silikIpucu(String yazi) {
+        JLabel l = new JLabel(yazi);
+        l.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        l.setForeground(Tema.YAZI_SOLUK);
+        return l;
+    }
+
     private void kayitOl() {
         String ad = txtAd.getText().trim();
         String sifre = new String(txtSifre.getPassword());
@@ -184,6 +202,14 @@ public class KayitEkrani extends JDialog {
 
         if (ad.isEmpty() || sifre.isEmpty()) {
             uyari("Kullanıcı adı ve şifre boş bırakılamaz.");
+            return;
+        }
+        if (ad.length() < 6) {
+            uyari("Kullanıcı adı en az 6 karakter olmalıdır.");
+            return;
+        }
+        if (sifre.length() < 4) {
+            uyari("Şifre en az 4 karakter olmalıdır.");
             return;
         }
         if (ad.contains(";") || sifre.contains(";")) {
