@@ -30,6 +30,7 @@ public class VeriYapilariProjesi {
         urunListesi.ekle(u2);
         urunListesi.ekle(u3);
         urunListesi.ekle(u4);
+        urunListesi.ekle(u5);
 
         System.out.println("--- TÜM ÜRÜNLER ---");
         urunListesi.listele();
