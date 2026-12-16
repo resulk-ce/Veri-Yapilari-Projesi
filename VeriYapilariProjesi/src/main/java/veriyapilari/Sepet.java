@@ -172,7 +172,6 @@ public class Sepet{
   int urunId=Integer.parseInt(parcalar[1]);
   int deger= Integer.parseInt(parcalar[2]);
 
-
   switch(tip){
     case "EKLE":
       System.out.println("Geri alındı: "+(parcalar.length >3 ? parcalar[3]: "Ekleme"));
@@ -186,7 +185,7 @@ public class Sepet{
       Urun geriEklenecek = (urunKatalogu != null) ? urunKatalogu.urunAraById(urunId): sonSilinenUrun;
       if(geriEklenecek != null){
         System.out.println("Geri alındı : "+(parcalar.length > 3 ? parcalar[3]: "Çıkarma"));
-        return sepeteEkleIc(null, deger, false);
+        return sepeteEkleIc(geriEklenecek, deger, false);
       }
       return false;
 
@@ -194,6 +193,40 @@ public class Sepet{
       return false;
     }
   }
+  public void tutaraGoreSirala(boolean artan){
+    if(head==null || head.sonraki==null){
+      return;
+    }
+    boolean degisti;
+    do{
+      degisti=false;
+      SepetDugum mevcut =head;
+      while(mevcut.sonraki!=null){
+        double tutar1= mevcut.veri.araToplamHesapla();
+        double tutar2=mevcut.sonraki.veri.araToplamHesapla();
+
+        boolean yerDegistir=artan ? (tutar1 >tutar2):(tutar1 < tutar2);
+        if(yerDegistir){
+          SepetElemani gecici = mevcut.veri;
+          mevcut.veri=mevcut.sonraki.veri;
+          mevcut.sonraki.veri=gecici;
+          degisti=true;
+        }
+        mevcut=mevcut.sonraki;
+      }  
+    }while(degisti);
+  }
+  public boolean butceAsildiMi(double kullaniciButcesi){
+    return indirimliToplamTutar() > kullaniciButcesi;
+  }
+  public double butceAsimTutari(double kullaniciButcesi){
+    double toplam = indirimliToplamTutar();
+    if(toplam > kullaniciButcesi){
+      return toplam - kullaniciButcesi;
+    }
+    return 0.0;
+  }
+
   public boolean kuponUygula(Kupon kupon){
     if(kupon==null || !kupon.isAktif()){
       System.out.println("Geçersiz veya pasif kupon!");
