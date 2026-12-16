@@ -371,6 +371,13 @@ public class Sepet{
     System.out.println("Sepet temizlendi.");
   }
   public boolean urunSepetteMi(int urunId){
-    return dugumBul(urunId)!= null;
+    SepetDugum gecici =head;
+    while(gecici != null){
+      if(gecici.veri.getUrun().getId() == urunId){
+        return true;
+      }
+      gecici = gecici.sonraki;
+    }
+    return false;
   }
 }
