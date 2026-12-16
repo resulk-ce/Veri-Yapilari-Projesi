@@ -145,4 +145,23 @@ public class UrunAgaci {
             kategoriyeGoreFiltrele(root.sag, kategori, liste);
         }
     }
+    
+    // Arayüz ve SistemYoneticisi'nin root düğümüne erişmeden çağırabilmesi için sarmalayıcı metotlar
+    public BagliListe inOrderListele() {
+        BagliListe liste = new BagliListe();
+        inOrderListele(root, liste);
+        return liste;
+    }
+
+    public BagliListe fiyatAraligiFiltrele(double minFiyat, double maxFiyat) {
+        BagliListe liste = new BagliListe();
+        fiyatAraligiFiltrele(root, minFiyat, maxFiyat, liste);
+        return liste;
+    }
+
+    public BagliListe kategoriyeGoreFiltrele(String kategori) {
+        BagliListe liste = new BagliListe();
+        kategoriyeGoreFiltrele(root, kategori, liste);
+        return liste;
+    }
 }
