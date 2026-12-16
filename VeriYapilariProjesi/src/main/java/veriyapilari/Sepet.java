@@ -370,4 +370,7 @@ public class Sepet{
     this.aktifKupon=null;
     System.out.println("Sepet temizlendi.");
   }
+  public boolean urunSepetteMi(int urunId){
+    return dugumBul(urunId)!= null;
+  }
 }
