@@ -1411,6 +1411,7 @@ public class AnaEkran extends JFrame {
     private void butceEtiketiniYenile() {
     }
 
+
     private void sepetButonunuYenile() {
         btnSepet.setText("Sepet (" + sepet.elemanSayisi() + ")");
     }
