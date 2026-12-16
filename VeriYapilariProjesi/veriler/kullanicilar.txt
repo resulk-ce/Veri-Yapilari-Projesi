@@ -1,0 +1,2 @@
+Resul; Resul; MUSTERI; 1000000.0
+Resul Kızıltaş; Resul; ADMIN; 1.0E11
