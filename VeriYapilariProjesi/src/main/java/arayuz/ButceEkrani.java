@@ -1,12 +1,11 @@
 package arayuz;
 
+import com.mycompany.veriyapilariprojesi.SistemYoneticisi;
 import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GradientPaint;
@@ -29,6 +28,7 @@ import varliklar.Kullanici;
 
 public class ButceEkrani extends JDialog {
 
+    private final SistemYoneticisi sistem;
     private final Kullanici kullanici;
     private JLabel lblAktifButce;
     private JTextField txtEklenecekTutar;
@@ -38,8 +38,9 @@ public class ButceEkrani extends JDialog {
     private String seciliKartEtiketi = "NovaCard Platin (*1907)";
     private String seciliSonDort = "1907";
 
-    public ButceEkrani(JFrame sahip, Kullanici kullanici) {
+    public ButceEkrani(JFrame sahip, SistemYoneticisi sistem, Kullanici kullanici) {
         super(sahip, "Bütçe & Sanal Kart Yönetimi", true);
+        this.sistem = sistem;
         this.kullanici = kullanici;
 
         setSize(820, 540);
@@ -328,7 +329,8 @@ public class ButceEkrani extends JDialog {
                 return;
             }
             kullanici.setButce(kullanici.getButce() + eklenecek);
-            ArayuzYardimcisi.kullaniciGuncelle(kullanici);
+            // Kalıcı kayıt: Zeki'nin DosyaYoneticisi sınıfı
+            sistem.getDosyaYoneticisi().kullaniciGuncelle(kullanici);
             lblAktifButce.setText(Tema.para(kullanici.getButce()));
             Tema.mesajGoster(this, "Bakiye Yüklendi",
                     seciliKartEtiketi + " üzerinden " + Tema.para(eklenecek)

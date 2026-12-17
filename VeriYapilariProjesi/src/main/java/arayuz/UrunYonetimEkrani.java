@@ -21,9 +21,6 @@ import java.awt.datatransfer.Transferable;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -345,36 +342,20 @@ public class UrunYonetimEkrani extends JDialog {
         }
     }
 
+    // Panodaki resmi alır (dosya listesi için "Dosya Seç" butonu kullanılır; List kullanmıyoruz)
     private void panodanResimYapistir() {
         Clipboard pano = Toolkit.getDefaultToolkit().getSystemClipboard();
         Transferable icerik = pano.getContents(null);
-        if (icerik == null) {
-            Tema.mesajGoster(this, "Pano Boş", "Panoda yapıştırılacak bir resim bulunamadı.", true);
+        if (icerik == null || !icerik.isDataFlavorSupported(DataFlavor.imageFlavor)) {
+            Tema.mesajGoster(this, "Görsel Bulunamadı",
+                    "Panoda resim yok. Önce bir resmi kopyalayın veya 'Dosya Seç' butonunu kullanın.", true);
             return;
         }
-
         try {
-            if (icerik.isDataFlavorSupported(DataFlavor.imageFlavor)) {
-                Object veri = icerik.getTransferData(DataFlavor.imageFlavor);
-                if (veri instanceof Image) {
-                    BufferedImage tampon = imageToBufferedImage((Image) veri);
-                    gorseliAyarla(tampon, "Panodan yapıştırılan görsel");
-                    return;
-                }
+            Object veri = icerik.getTransferData(DataFlavor.imageFlavor);
+            if (veri instanceof Image) {
+                gorseliAyarla(imageToBufferedImage((Image) veri), "Panodan yapıştırılan görsel");
             }
-            if (icerik.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-                @SuppressWarnings("unchecked")
-                List<File> dosyalar = (List<File>) icerik.getTransferData(DataFlavor.javaFileListFlavor);
-                if (dosyalar != null && !dosyalar.isEmpty()) {
-                    BufferedImage okunan = ImageIO.read(dosyalar.get(0));
-                    if (okunan != null) {
-                        gorseliAyarla(okunan, "Panodaki dosya: " + dosyalar.get(0).getName());
-                        return;
-                    }
-                }
-            }
-            Tema.mesajGoster(this, "Görsel Bulunamadı",
-                    "Önce bir resmi kopyalayın veya 'Dosya Seç' butonunu kullanın.", true);
         } catch (Exception ex) {
             Tema.mesajGoster(this, "Hata", "Panodaki resim alınamadı: " + ex.getMessage(), true);
         }
@@ -453,7 +434,7 @@ public class UrunYonetimEkrani extends JDialog {
 
         int yeniId = sonrakiUrunIdBul();
         Urun yeniUrun = new Urun(yeniId, ad, kategori, fiyat, stok);
-        sistem.urunEkle(yeniUrun);
+        sistem.urunEkle(yeniUrun); // hem BagliListe hem UrunAgaci (BST) içine eklenir
 
         if (seciliGorsel != null) {
             try {
@@ -469,7 +450,7 @@ public class UrunYonetimEkrani extends JDialog {
             }
         }
 
-        ArayuzYardimcisi.urunleriKaydet(sistem.getUrunListesi());
+        sistem.getDosyaYoneticisi().urunleriKaydet(sistem.getUrunListesi());
         txtAd.setText("");
         txtFiyat.setText("");
         txtStok.setText("10");
@@ -498,19 +479,15 @@ public class UrunYonetimEkrani extends JDialog {
             return;
         }
 
-        Urun urun = sistem.urunAra(urunId);
+        Urun urun = sistem.urunAra(urunId); // BST üzerinden arama
         if (urun == null) {
             Tema.mesajGoster(this, "Bulunamadı", "Seçili ürün listede bulunamadı.", true);
             return;
         }
 
-        try {
-            Method m = urun.getClass().getMethod("setStok", int.class);
-            m.invoke(urun, yeniStok);
-        } catch (Exception ignored) {
-        }
+        urun.setStok(yeniStok);
 
-        ArayuzYardimcisi.urunleriKaydet(sistem.getUrunListesi());
+        sistem.getDosyaYoneticisi().urunleriKaydet(sistem.getUrunListesi());
         listeyiYenile();
         Tema.mesajGoster(this, "Güncellendi", urun.getAd() + " stok değeri " + yeniStok + " yapıldı.", false);
     }
@@ -538,7 +515,7 @@ public class UrunYonetimEkrani extends JDialog {
             return;
         }
 
-        ArayuzYardimcisi.urunleriKaydet(sistem.getUrunListesi());
+        sistem.getDosyaYoneticisi().urunleriKaydet(sistem.getUrunListesi());
         txtAd.setText("");
         txtFiyat.setText("");
         txtStok.setText("10");
@@ -573,25 +550,13 @@ public class UrunYonetimEkrani extends JDialog {
 
     private void listeyiYenile() {
         tabloModeli.setRowCount(0);
-        List<Integer> eklenenIdler = new ArrayList<>();
-        List<String> eklenenAdlar = new ArrayList<>();
-
         BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
         while (gecici != null) {
             Urun u = gecici.veri;
             if (u != null) {
-                String normAd = u.getAd() == null ? "" : u.getAd().trim().toLowerCase();
-                boolean zatenVar = eklenenIdler.contains(u.getId())
-                        || (!normAd.isEmpty() && eklenenAdlar.contains(normAd));
-                if (!zatenVar) {
-                    eklenenIdler.add(u.getId());
-                    if (!normAd.isEmpty()) {
-                        eklenenAdlar.add(normAd);
-                    }
-                    tabloModeli.addRow(new Object[]{
-                            u.getId(), u.getAd(), u.getKategori(), Tema.para(u.getFiyat()), u.getStok()
-                    });
-                }
+                tabloModeli.addRow(new Object[]{
+                        u.getId(), u.getAd(), u.getKategori(), Tema.para(u.getFiyat()), u.getStok()
+                });
             }
             gecici = gecici.sonraki;
         }

@@ -6,11 +6,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
+import java.awt.GridLayout;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -31,6 +27,7 @@ import varliklar.Siparis;
 import varliklar.Urun;
 import veriyapilari.BagliListe;
 import veriyapilari.Sepet;
+import veriyapilari.SiparisKuyrugu;
 import veriyapilari.SiparisYoneticisi;
 
 public class SepetPaneli extends JDialog {
@@ -55,8 +52,8 @@ public class SepetPaneli extends JDialog {
         this.kullanici = kullanici;
         this.sepet = sepet;
 
-        setSize(900, 560);
-        setMinimumSize(new Dimension(800, 480));
+        setSize(900, 600);
+        setMinimumSize(new Dimension(800, 520));
         setLocationRelativeTo(sahip);
 
         JPanel zemin = Tema.degradeArkaPlanPaneli();
@@ -112,9 +109,6 @@ public class SepetPaneli extends JDialog {
         kaydirma.setBorder(null);
         kaydirma.getViewport().setBackground(Color.WHITE);
 
-        JPanel tabloButonlari = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        tabloButonlari.setOpaque(false);
-
         JButton btnSeciliSil = Tema.ikincilButon("Seçili Ürünü Çıkar");
         btnSeciliSil.addActionListener(e -> seciliUrunuCikar());
 
@@ -130,10 +124,47 @@ public class SepetPaneli extends JDialog {
         JButton btnSiparisGecmisi = Tema.ikincilButon("Sipariş Geçmişi");
         btnSiparisGecmisi.addActionListener(e -> siparisGecmisiniAc());
 
-        tabloButonlari.add(btnSeciliSil);
-        tabloButonlari.add(btnSepetiBosalt);
-        tabloButonlari.add(btnSonIslemiGeriAl);
-        tabloButonlari.add(btnSiparisGecmisi);
+        JButton btnTutarArtan = Tema.ikincilButon("Tutara Göre Sırala (Artan)");
+        btnTutarArtan.addActionListener(e -> {
+            sepet.tutaraGoreSirala(true);
+            ekraniYenile();
+        });
+
+        JButton btnTutarAzalan = Tema.ikincilButon("Tutara Göre Sırala (Azalan)");
+        btnTutarAzalan.addActionListener(e -> {
+            sepet.tutaraGoreSirala(false);
+            ekraniYenile();
+        });
+
+        JButton btnButceKontrol = Tema.ikincilButon("Bütçe Durumu Sorgula");
+        btnButceKontrol.addActionListener(e -> {
+            if (sepet.butceAsildiMi(kullanici.getButce())) {
+                double asim = sepet.butceAsimTutari(kullanici.getButce());
+                hata("Bütçeniz aşıldı! Eksik tutar: " + Tema.para(asim));
+            } else {
+                double kalan = kullanici.getButce() - sepet.indirimliToplamTutar();
+                Tema.mesajGoster(this, "Bütçe Uygun",
+                        "Sepet tutarı bütçenize uygun. Kalan bakiye: " + Tema.para(kalan), false);
+            }
+        });
+
+        JPanel satir1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        satir1.setOpaque(false);
+        satir1.add(btnSeciliSil);
+        satir1.add(btnSepetiBosalt);
+        satir1.add(btnSonIslemiGeriAl);
+        satir1.add(btnSiparisGecmisi);
+
+        JPanel satir2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        satir2.setOpaque(false);
+        satir2.add(btnTutarArtan);
+        satir2.add(btnTutarAzalan);
+        satir2.add(btnButceKontrol);
+
+        JPanel tabloButonlari = new JPanel(new GridLayout(2, 1, 0, 6));
+        tabloButonlari.setOpaque(false);
+        tabloButonlari.add(satir1);
+        tabloButonlari.add(satir2);
 
         kart.add(kaydirma, BorderLayout.CENTER);
         kart.add(tabloButonlari, BorderLayout.SOUTH);
@@ -221,14 +252,23 @@ public class SepetPaneli extends JDialog {
             }
         };
 
-        List<Object> kayitlar = siparisKayitlariniTopla();
-        int sira = 1;
-        for (Object obj : kayitlar) {
-            if (obj != null) {
-                String hamMetin = obj.toString().trim();
-                String[] satir = siparisSatirinaAyir(hamMetin, sira++);
-                model.addRow(satir);
+        boolean yonetici = "ADMIN".equalsIgnoreCase(kullanici.getRol());
+        SiparisKuyrugu kuyruk = sistem.getSiparisKuyrugu();
+        SiparisKuyrugu gecici = new SiparisKuyrugu();
+        while (!kuyruk.bosMu()) {
+            Siparis s = kuyruk.dequeue();
+            if (s != null) {
+                if (yonetici || s.getMusteriAdi().equalsIgnoreCase(kullanici.getKullaniciAdi())) {
+                    model.addRow(new Object[]{
+                            "#" + s.getSiparisId(), s.getMusteriAdi(), s.getUrunOzeti(),
+                            Tema.para(s.getToplamTutar()), s.getDurum()
+                    });
+                }
+                gecici.enqueue(s);
             }
+        }
+        while (!gecici.bosMu()) {
+            kuyruk.enqueue(gecici.dequeue());
         }
 
         JTable gecmisTablosu = new JTable(model);
@@ -251,7 +291,6 @@ public class SepetPaneli extends JDialog {
         );
         kaydirma.setBorder(null);
         kaydirma.getViewport().setBackground(Color.WHITE);
-
         kart.add(kaydirma, BorderLayout.CENTER);
 
         JButton btnKapat = Tema.ikincilButon("Kapat");
@@ -265,93 +304,14 @@ public class SepetPaneli extends JDialog {
         pencere.setVisible(true);
     }
 
-    private String[] siparisSatirinaAyir(String metin, int sira) {
-        if (!metin.contains("|")) {
-            return new String[]{"#" + sira, "-", metin, "-", "-"};
-        }
-        String siparisNo = "#" + sira;
-        String musteri = "-";
-        String urunler = "-";
-        String tutar = "-";
-        String durum = "-";
-
-        String[] parcalar = metin.split("\\|");
-        for (String p : parcalar) {
-            String parca = p.trim();
-            String lower = parca.toLowerCase();
-            if (lower.startsWith("sipariş") || lower.startsWith("siparis")) {
-                siparisNo = parca.replaceFirst("(?i)^sipari[şs]\\s*", "").trim();
-            } else if (lower.startsWith("müşteri:") || lower.startsWith("musteri:")) {
-                musteri = parca.substring(parca.indexOf(':') + 1).trim();
-            } else if (lower.startsWith("ürünler:") || lower.startsWith("urunler:")) {
-                urunler = parca.substring(parca.indexOf(':') + 1).trim();
-            } else if (lower.startsWith("tutar:")) {
-                tutar = parca.substring(parca.indexOf(':') + 1).trim();
-            } else if (lower.startsWith("durum:")) {
-                durum = parca.substring(parca.indexOf(':') + 1).trim();
-            } else if ("-".equals(urunler)) {
-                urunler = parca;
-            }
-        }
-        return new String[]{siparisNo, musteri, urunler, tutar, durum};
-    }
-
-    private List<Object> siparisKayitlariniTopla() {
-        List<Object> sonuc = new ArrayList<>();
-        if (siparisYoneticisi != null) {
-            for (String adayMetot : new String[]{
-                    "getSiparisGecmisi", "getGecmisSiparisler", "getTumSiparisler", "siparisleriGetir"
-            }) {
-                try {
-                    Method m = siparisYoneticisi.getClass().getMethod(adayMetot);
-                    Object donen = m.invoke(siparisYoneticisi);
-                    if (donen instanceof Collection<?>) {
-                        sonuc.addAll((Collection<?>) donen);
-                        return sonuc;
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-        }
-        if (sistem != null && sistem.getSiparisKuyrugu() != null) {
-            try {
-                Field frontField = sistem.getSiparisKuyrugu().getClass().getDeclaredField("front");
-                frontField.setAccessible(true);
-                Object dugum = frontField.get(sistem.getSiparisKuyrugu());
-                while (dugum != null) {
-                    Field veriField = dugum.getClass().getDeclaredField("veri");
-                    veriField.setAccessible(true);
-                    Object veri = veriField.get(dugum);
-                    if (veri != null) {
-                        sonuc.add(veri);
-                    }
-                    Field sonrakiField = dugum.getClass().getDeclaredField("sonraki");
-                    sonrakiField.setAccessible(true);
-                    dugum = sonrakiField.get(dugum);
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        return sonuc;
-    }
-
     private void kuponUygula() {
         String kod = txtKupon.getText().trim();
         if (kod.isEmpty()) {
             hata("Lütfen bir kupon kodu girin.");
             return;
         }
-        try {
-            Method m = sepet.getClass().getMethod("kuponUygula", String.class);
-            Object sonuc = m.invoke(sepet, kod);
-            if (sonuc instanceof Boolean && !((Boolean) sonuc)) {
-                hata("Kupon kodu geçersiz veya uygulanamadı.");
-            } else {
-                Tema.mesajGoster(this, "Kupon", "Kupon kodu işlendi: " + kod, false);
-            }
-        } catch (Exception e) {
-            hata("Kupon uygulanırken bir sorun oluştu.");
-        }
+        // Kupon / Sepet sınıfındaki mevcut kupon metodunu buraya bağla
+        hata("Kupon kontrol metodu henüz tanımlı değil.");
         ekraniYenile();
     }
 
@@ -367,16 +327,10 @@ public class SepetPaneli extends JDialog {
     }
 
     private void sonIslemiGeriAl() {
-        BagliListe katalog = (sistem != null) ? sistem.getUrunListesi() : null;
-        boolean geriAlindi = sepet.sonIslemiGeriAl(katalog);
-
-        if (!geriAlindi) {
+        BagliListe katalog = sistem.getUrunListesi();
+        if (!sepet.sonIslemiGeriAl(katalog)) {
             hata("Geri alınacak bir sepet işlemi bulunamadı veya işlem geri alınamadı.");
             return;
-        }
-
-        if (katalog != null) {
-            ArayuzYardimcisi.urunleriKaydet(katalog);
         }
         ekraniYenile();
         Tema.mesajGoster(this, "Geri Alındı", "Son sepet işlemi geri alındı.", false);
@@ -395,7 +349,6 @@ public class SepetPaneli extends JDialog {
             return;
         }
 
-        double eskiButce = kullanici.getButce();
         Siparis siparis = siparisYoneticisi.siparisOlustur(kullanici, sepet);
         if (siparis == null) {
             hata("Sipariş oluşturulamadı (stok yetersiz veya bütçe aşımı).");
@@ -403,74 +356,37 @@ public class SepetPaneli extends JDialog {
             return;
         }
 
-        if (kullanici.getButce() == eskiButce) {
-            kullanici.butceDus(beklenenTutar);
-        }
-        sepet.sepetiTemizle();
-        ArayuzYardimcisi.kullaniciGuncelle(kullanici);
-        ArayuzYardimcisi.urunleriKaydet(sistem.getUrunListesi());
+        sistem.getDosyaYoneticisi().kullaniciGuncelle(kullanici);
+        sistem.getDosyaYoneticisi().urunleriKaydet(sistem.getUrunListesi());
+        sistem.getDosyaYoneticisi().siparisleriKaydet(sistem.getSiparisKuyrugu());
 
-        int no = siparisNoAl(siparis);
         Tema.mesajGoster(this, "Sipariş Onaylandı",
-                "Siparişiniz alındı!\nSipariş No: #" + no
+                "Siparişiniz alındı!\nSipariş No: #" + siparis.getSiparisId()
                         + "\nÖdenen Tutar: " + Tema.para(beklenenTutar)
                         + "\nKalan Bütçe: " + Tema.para(kullanici.getButce()),
                 false);
         dispose();
     }
 
-    private int siparisNoAl(Siparis s) {
-        try {
-            return (Integer) s.getClass().getMethod("getId").invoke(s);
-        } catch (Exception ignored) {
-        }
-        try {
-            return (Integer) s.getClass().getMethod("getSiparisId").invoke(s);
-        } catch (Exception ignored) {
-        }
-        return 1;
-    }
-
     private void ekraniYenile() {
         tabloModeli.setRowCount(0);
-        for (SepetElemani eleman : sepetElemanlariniGetir()) {
+        SepetElemani[] elemanlar = sepet.sepetElemanlariDizisi();
+        for (int i = 0; i < elemanlar.length; i++) {
+            SepetElemani eleman = elemanlar[i];
             if (eleman != null && eleman.getUrun() != null) {
                 Urun u = eleman.getUrun();
-                int adet = eleman.getAdet();
                 tabloModeli.addRow(new Object[]{
                         u.getId(),
                         u.getAd(),
                         Tema.para(u.getFiyat()),
-                        adet,
-                        Tema.para(u.getFiyat() * adet)
+                        eleman.getAdet(),
+                        Tema.para(eleman.araToplamHesapla())
                 });
             }
         }
         lblAraToplam.setText("Ara Toplam: " + Tema.para(sepet.toplamTutar()));
         lblIndirimliToplam.setText("Ödenecek Tutar: " + Tema.para(sepet.indirimliToplamTutar()));
         lblBakiye.setText("Mevcut Bütçe: " + Tema.para(kullanici.getButce()));
-    }
-
-    private List<SepetElemani> sepetElemanlariniGetir() {
-        List<SepetElemani> liste = new ArrayList<>();
-        try {
-            Field headField = Sepet.class.getDeclaredField("head");
-            headField.setAccessible(true);
-            Object dugum = headField.get(sepet);
-            while (dugum != null) {
-                Field veriField = dugum.getClass().getDeclaredField("veri");
-                veriField.setAccessible(true);
-                Object veri = veriField.get(dugum);
-                if (veri instanceof SepetElemani) {
-                    liste.add((SepetElemani) veri);
-                }
-                Field sonrakiField = dugum.getClass().getDeclaredField("sonraki");
-                sonrakiField.setAccessible(true);
-                dugum = sonrakiField.get(dugum);
-            }
-        } catch (Exception ignored) {
-        }
-        return liste;
     }
 
     private void hata(String mesaj) {

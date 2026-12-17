@@ -1,6 +1,7 @@
 package arayuz;
 
 import com.mycompany.veriyapilariprojesi.SistemYoneticisi;
+import dosyaislemleri.AdminPaneli;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
@@ -28,9 +29,6 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -83,6 +81,13 @@ public class AnaEkran extends JFrame {
     private CardLayout merkezKartDuzeni;
     private boolean kartGorunumuAktif = true;
 
+    private JTextField txtMinFiyat;
+    private JTextField txtMaxFiyat;
+    private boolean fiyatFiltreAktif = false;
+    private double filtreMin = 0.0;
+    private double filtreMax = Double.MAX_VALUE;
+    private int siralamaModu = 0; // 0: yok, 1: ucuzdan pahalıya, 2: pahalıdan ucuza, 3: A-Z
+
     private JButton btnSepet;
     private JLabel lblProfilAd;
 
@@ -100,7 +105,7 @@ public class AnaEkran extends JFrame {
         this.sistem = sistem;
         this.siparisYoneticisi = siparisYoneticisi;
         this.kullanici = kullanici;
-        this.sepet = new Sepet();
+        this.sepet = sistem.getSepet();
         this.gorunenKullaniciAdi = kullanici.getKullaniciAdi();
 
         setTitle("NovaSepet - Ürün Kataloğu");
@@ -780,12 +785,8 @@ public class AnaEkran extends JFrame {
             Tema.mesajGoster(this, "Uyarı", "Şifre boş veya ';' karakteri içeremez.", true);
             return;
         }
-        try {
-            Method m = kullanici.getClass().getMethod("setSifre", String.class);
-            m.invoke(kullanici, yeniSifre.trim());
-            ArayuzYardimcisi.kullaniciGuncelle(kullanici);
-        } catch (Exception ignored) {
-        }
+        kullanici.setSifre(yeniSifre.trim());
+        sistem.getDosyaYoneticisi().kullaniciGuncelle(kullanici);
         geciciMesajGoster("Şifre güncellendi");
     }
 
@@ -851,8 +852,7 @@ public class AnaEkran extends JFrame {
         btnGorunum.setIconTextGap(6);
 
         btnAnaSayfa.addActionListener(e -> {
-            txtArama.setText("");
-            seciliKategori = TUMU;
+            filtreleriSifirla();
             tabloyuDoldur();
         });
         btnButce.addActionListener(e -> butceEkraniniAc());
@@ -868,6 +868,10 @@ public class AnaEkran extends JFrame {
             JButton btnUrunEkle = yuvarlakChipButon("Ürün Ekle", SimgeTuru.URUN_EKLE, true);
             btnUrunEkle.addActionListener(e -> urunYonetimEkraniniAc());
             menuKutusu.add(btnUrunEkle);
+
+            JButton btnYonetici = yuvarlakChipButon("Yönetici Paneli", SimgeTuru.KART_TABLO, true);
+            btnYonetici.addActionListener(e -> yoneticiPaneliniAc());
+            menuKutusu.add(btnYonetici);
         }
 
         solGrup.add(markaPanel);
@@ -1051,8 +1055,7 @@ public class AnaEkran extends JFrame {
         butonSatiri.setOpaque(false);
         JButton btnKesfet = Tema.buton("Şimdi Keşfet →");
         btnKesfet.addActionListener(e -> {
-            txtArama.setText("");
-            seciliKategori = TUMU;
+            filtreleriSifirla();
             tabloyuDoldur();
         });
 
@@ -1130,15 +1133,18 @@ public class AnaEkran extends JFrame {
         JButton btnAd = yuvarlakChipButon("A-Z Sırala", SimgeTuru.SIRALA, false);
 
         btnUcuz.addActionListener(e -> {
+            siralamaModu = 1;
             sistem.getUrunListesi().fiyataGoreSirala(true);
             tabloyuDoldur();
         });
         btnPahali.addActionListener(e -> {
+            siralamaModu = 2;
             sistem.getUrunListesi().fiyataGoreSirala(false);
             tabloyuDoldur();
         });
         btnAd.addActionListener(e -> {
-            ArayuzYardimcisi.adaGoreSirala(sistem.getUrunListesi(), true);
+            siralamaModu = 3;
+            sistem.getUrunListesi().adaGoreSirala(true);
             tabloyuDoldur();
         });
 
@@ -1148,30 +1154,105 @@ public class AnaEkran extends JFrame {
 
         tekSatir.add(kategoriChipPaneli, BorderLayout.CENTER);
         tekSatir.add(siralamaPaneli, BorderLayout.EAST);
-        return tekSatir;
+
+        JPanel fiyatSatiri = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 2));
+        fiyatSatiri.setOpaque(false);
+
+        JLabel lblFiyatEtiket = new JLabel("Fiyat Aralığı (TL):");
+        lblFiyatEtiket.setFont(Tema.KALIN);
+        lblFiyatEtiket.setForeground(Tema.YAZI);
+
+        txtMinFiyat = new JTextField();
+        Tema.alanAyarla(txtMinFiyat);
+        txtMinFiyat.setPreferredSize(new Dimension(90, 32));
+        txtMinFiyat.setToolTipText("En düşük fiyat");
+
+        txtMaxFiyat = new JTextField();
+        Tema.alanAyarla(txtMaxFiyat);
+        txtMaxFiyat.setPreferredSize(new Dimension(90, 32));
+        txtMaxFiyat.setToolTipText("En yüksek fiyat");
+
+        JButton btnFiyatFiltrele = Tema.buton("Fiyat Filtrele");
+        btnFiyatFiltrele.addActionListener(e -> fiyatFiltresiUygula());
+
+        JButton btnFiyatTemizle = Tema.ikincilButon("Temizle");
+        btnFiyatTemizle.addActionListener(e -> {
+            fiyatFiltreAktif = false;
+            txtMinFiyat.setText("");
+            txtMaxFiyat.setText("");
+            tabloyuDoldur();
+        });
+
+        fiyatSatiri.add(lblFiyatEtiket);
+        fiyatSatiri.add(txtMinFiyat);
+        fiyatSatiri.add(new JLabel("-"));
+        fiyatSatiri.add(txtMaxFiyat);
+        fiyatSatiri.add(btnFiyatFiltrele);
+        fiyatSatiri.add(btnFiyatTemizle);
+
+        JPanel kapsayici = new JPanel(new BorderLayout(0, 4));
+        kapsayici.setOpaque(false);
+        kapsayici.add(tekSatir, BorderLayout.NORTH);
+        kapsayici.add(fiyatSatiri, BorderLayout.SOUTH);
+        return kapsayici;
+    }
+
+    private void fiyatFiltresiUygula() {
+        String minMetin = txtMinFiyat.getText().trim().replace(',', '.');
+        String maxMetin = txtMaxFiyat.getText().trim().replace(',', '.');
+        try {
+            double min = minMetin.isEmpty() ? 0.0 : Double.parseDouble(minMetin);
+            double max = maxMetin.isEmpty() ? Double.MAX_VALUE : Double.parseDouble(maxMetin);
+            if (min < 0 || max < min) {
+                Tema.mesajGoster(this, "Uyarı", "Fiyat aralığı geçersiz (min ≤ max olmalı).", true);
+                return;
+            }
+            filtreMin = min;
+            filtreMax = max;
+            fiyatFiltreAktif = !(minMetin.isEmpty() && maxMetin.isEmpty());
+            tabloyuDoldur();
+        } catch (NumberFormatException ex) {
+            Tema.mesajGoster(this, "Uyarı", "Lütfen geçerli bir fiyat girin.", true);
+        }
+    }
+
+    private void filtreleriSifirla() {
+        txtArama.setText("");
+        seciliKategori = TUMU;
+        fiyatFiltreAktif = false;
+        if (txtMinFiyat != null) {
+            txtMinFiyat.setText("");
+            txtMaxFiyat.setText("");
+        }
     }
 
     private void kategoriCipleriniYenile() {
         kategoriChipPaneli.removeAll();
+
+        String[] kategoriler = new String[50];
+        int katSayisi = 0;
+        kategoriler[katSayisi++] = TUMU;
+
         BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
-        List<String> kategoriler = new ArrayList<>();
-        kategoriler.add(TUMU);
         while (gecici != null) {
-            String kat = gecici.veri.getKategori();
-            boolean varMi = false;
-            for (String mevcut : kategoriler) {
-                if (mevcut.equalsIgnoreCase(kat)) {
-                    varMi = true;
-                    break;
+            if (gecici.veri != null && gecici.veri.getKategori() != null) {
+                String kat = gecici.veri.getKategori();
+                boolean varMi = false;
+                for (int i = 0; i < katSayisi; i++) {
+                    if (kategoriler[i].equalsIgnoreCase(kat)) {
+                        varMi = true;
+                        break;
+                    }
                 }
-            }
-            if (!varMi) {
-                kategoriler.add(kat);
+                if (!varMi && katSayisi < kategoriler.length) {
+                    kategoriler[katSayisi++] = kat;
+                }
             }
             gecici = gecici.sonraki;
         }
 
-        for (final String kat : kategoriler) {
+        for (int i = 0; i < katSayisi; i++) {
+            final String kat = kategoriler[i];
             boolean secili = kat.equalsIgnoreCase(seciliKategori);
             JButton chip = yuvarlakChipButon(kat, kategoriSimgesiSec(kat), secili);
             chip.addActionListener(e -> {
@@ -1254,12 +1335,7 @@ public class AnaEkran extends JFrame {
         lblFiyat.setFont(new Font("Segoe UI", Font.BOLD, 16));
         lblFiyat.setForeground(Tema.YAZI);
 
-        JLabel lblPuan = new JLabel("★ 4.9");
-        lblPuan.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        lblPuan.setForeground(new Color(218, 165, 32));
-
         fiyatPuanSatiri.add(lblFiyat, BorderLayout.WEST);
-        fiyatPuanSatiri.add(lblPuan, BorderLayout.EAST);
 
         final int[] seciliAdet = {1};
         JPanel miktarKutusu = new JPanel(new BorderLayout(0, 0));
@@ -1326,36 +1402,12 @@ public class AnaEkran extends JFrame {
             }
         });
 
-        final JButton btnKalp = new JButton("♡") {
-            private boolean secili = false;
-
-            {
-                setFont(new Font("Segoe UI", Font.BOLD, 15));
-                setForeground(Tema.YAZI_SOLUK);
-                setContentAreaFilled(false);
-                setFocusPainted(false);
-                setMargin(new Insets(0, 0, 0, 0));
-                setCursor(new Cursor(Cursor.HAND_CURSOR));
-                setPreferredSize(new Dimension(34, 34));
-                setBorder(BorderFactory.createLineBorder(new Color(215, 210, 228), 1, true));
-                addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mouseClicked(MouseEvent e) {
-                        secili = !secili;
-                        setText(secili ? "♥" : "♡");
-                        setForeground(secili ? Tema.VURGU_MERCAN_KOYU : Tema.YAZI_SOLUK);
-                    }
-                });
-            }
-        };
-
         JPanel altKontrol = new JPanel(new BorderLayout(6, 0));
         altKontrol.setOpaque(false);
         altKontrol.add(miktarKutusu, BorderLayout.WEST);
         altKontrol.add(btnKartEkle, BorderLayout.CENTER);
 
         aksiyonSatiri.add(altKontrol, BorderLayout.CENTER);
-        aksiyonSatiri.add(btnKalp, BorderLayout.EAST);
 
         altBolum.add(lblAd);
         altBolum.add(Box.createVerticalStrut(4));
@@ -1431,50 +1483,98 @@ public class AnaEkran extends JFrame {
         kategoriCipleriniYenile();
     }
 
+    private BagliListe kategoriFiltreliListeOlustur(String kategori) {
+        BagliListe sonuc = new BagliListe();
+        BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
+        while (gecici != null) {
+            Urun u = gecici.veri;
+            if (u != null && u.getKategori() != null && u.getKategori().equalsIgnoreCase(kategori)) {
+                sonuc.ekle(u);
+            }
+            gecici = gecici.sonraki;
+        }
+        return sonuc;
+    }
+
+    private BagliListe fiyatFiltreliListeOlustur(double min, double max) {
+        BagliListe sonuc = new BagliListe();
+        BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
+        while (gecici != null) {
+            Urun u = gecici.veri;
+            if (u != null && u.getFiyat() >= min && u.getFiyat() <= max) {
+                sonuc.ekle(u);
+            }
+            gecici = gecici.sonraki;
+        }
+        return sonuc;
+    }
+
     private void tabloyuDoldur() {
         tabloModeli.setRowCount(0);
         urunKartIzgarasi.removeAll();
 
-        String aranan = txtArama.getText().trim().toLowerCase();
-        List<Integer> gosterilenIdler = new ArrayList<>();
-        List<String> gosterilenAdlar = new ArrayList<>();
+        String aranan = txtArama.getText().trim();
+        boolean kategoriSecili = seciliKategori != null && !seciliKategori.equals(TUMU);
 
-        BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
-        while (gecici != null) {
-            Urun urun = gecici.veri;
-            if (urun != null) {
-                String normAd = urun.getAd() == null ? "" : urun.getAd().trim().toLowerCase();
-                boolean zatenVar = gosterilenIdler.contains(urun.getId())
-                        || (!normAd.isEmpty() && gosterilenAdlar.contains(normAd));
+        BagliListe kaynakListe;
+        if (fiyatFiltreAktif) {
+            kaynakListe = fiyatFiltreliListeOlustur(filtreMin, filtreMax);
+        } else if (kategoriSecili) {
+            kaynakListe = kategoriFiltreliListeOlustur(seciliKategori);
+        } else {
+            kaynakListe = sistem.getUrunListesi();
+        }
+        if (kaynakListe != sistem.getUrunListesi()) {
+            siralamayiUygula(kaynakListe);
+        }
 
-                if (!zatenVar) {
-                    gosterilenIdler.add(urun.getId());
-                    if (!normAd.isEmpty()) {
-                        gosterilenAdlar.add(normAd);
-                    }
-
-                    boolean aramaUyuyor = aranan.isEmpty()
-                            || normAd.contains(aranan)
-                            || String.valueOf(urun.getId()).equals(aranan);
-                    boolean kategoriUyuyor = seciliKategori == null
-                            || seciliKategori.equals(TUMU)
-                            || urun.getKategori().equalsIgnoreCase(seciliKategori);
-
-                    if (aramaUyuyor && kategoriUyuyor) {
-                        tabloModeli.addRow(new Object[]{
-                                urun.getId(), urun.getAd(), urun.getKategori(),
-                                Tema.para(urun.getFiyat()), urun.getStok()
-                        });
-                        urunKartIzgarasi.add(urunKartiOlustur(urun));
-                    }
-                }
+        if (!aranan.isEmpty() && aranan.matches("\\d{1,9}")) {
+            Urun bulunan = sistem.urunAra(Integer.parseInt(aranan));
+            if (bulunan != null && filtreyeUyuyor(bulunan, kategoriSecili)) {
+                satirVeKartEkle(bulunan);
             }
-            gecici = gecici.sonraki;
+        } else {
+            BagliListe.Dugum gecici = kaynakListe.getBas();
+            while (gecici != null) {
+                Urun u = gecici.veri;
+                if (u != null && filtreyeUyuyor(u, kategoriSecili)
+                        && (aranan.isEmpty() || u.getAd().toLowerCase().contains(aranan.toLowerCase()))) {
+                    satirVeKartEkle(u);
+                }
+                gecici = gecici.sonraki;
+            }
         }
 
         kategoriCipleriniYenile();
         urunKartIzgarasi.revalidate();
         urunKartIzgarasi.repaint();
+    }
+
+    private boolean filtreyeUyuyor(Urun u, boolean kategoriSecili) {
+        if (kategoriSecili && !u.getKategori().equalsIgnoreCase(seciliKategori)) {
+            return false;
+        }
+        if (fiyatFiltreAktif && (u.getFiyat() < filtreMin || u.getFiyat() > filtreMax)) {
+            return false;
+        }
+        return true;
+    }
+
+    private void satirVeKartEkle(Urun u) {
+        tabloModeli.addRow(new Object[]{
+                u.getId(), u.getAd(), u.getKategori(), Tema.para(u.getFiyat()), u.getStok()
+        });
+        urunKartIzgarasi.add(urunKartiOlustur(u));
+    }
+
+    private void siralamayiUygula(BagliListe liste) {
+        if (siralamaModu == 1) {
+            liste.fiyataGoreSirala(true);
+        } else if (siralamaModu == 2) {
+            liste.fiyataGoreSirala(false);
+        } else if (siralamaModu == 3) {
+            liste.adaGoreSirala(true);
+        }
     }
 
     private void urunYonetimEkraniniAc() {
@@ -1483,9 +1583,27 @@ public class AnaEkran extends JFrame {
         tabloyuDoldur();
     }
 
+    private void yoneticiPaneliniAc() {
+        profilMenusunuKapat();
+        AdminPaneli panel = new AdminPaneli(
+                kullanici,
+                sistem.getUrunListesi(),
+                sistem.getSiparisKuyrugu(),
+                sistem.getDosyaYoneticisi(),
+                null
+        );
+        panel.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                tabloyuDoldur();
+            }
+        });
+        panel.setVisible(true);
+    }
+
     private void butceEkraniniAc() {
         profilMenusunuKapat();
-        new ButceEkrani(this, kullanici).setVisible(true);
+        new ButceEkrani(this, sistem, kullanici).setVisible(true);
         butceEtiketiniYenile();
     }
 
@@ -1513,6 +1631,7 @@ public class AnaEkran extends JFrame {
                 return;
             }
         }
+        sepet.sepetiTemizle();
         dispose();
         new GirisEkrani(sistem, siparisYoneticisi).setVisible(true);
     }
@@ -1521,7 +1640,6 @@ public class AnaEkran extends JFrame {
         if (disTiklamaDinleyici != null) {
             java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(disTiklamaDinleyici);
         }
-        ArayuzYardimcisi.urunleriKaydet(sistem.getUrunListesi());
         sistem.sistemiKaydetVeKapat();
         System.exit(0);
     }
