@@ -588,4 +588,23 @@ public class DosyaYoneticisi {
 
         return false;
     }
+    public void logKaydet(String mesaj) {
+        try {
+            java.io.File klasor = new java.io.File("veriler");
+            if (!klasor.exists()) {
+                klasor.mkdirs();
+            }
+            java.io.File dosya = new java.io.File(klasor, "islem_gecmisi.txt");
+            try (java.io.BufferedWriter bw = new java.io.BufferedWriter(
+                    new java.io.OutputStreamWriter(
+                            new java.io.FileOutputStream(dosya, true),
+                            java.nio.charset.StandardCharsets.UTF_8))) {
+                String zaman = java.time.LocalDateTime.now().format(
+                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                bw.write("[" + zaman + "] " + mesaj);
+                bw.newLine();
+            }
+        } catch (Exception ignored) {
+        }
+    }
 }

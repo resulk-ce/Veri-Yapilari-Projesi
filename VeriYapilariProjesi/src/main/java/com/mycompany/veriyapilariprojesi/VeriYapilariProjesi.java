@@ -14,7 +14,6 @@ public class VeriYapilariProjesi {
             SistemYoneticisi sistem = new SistemYoneticisi();
             sistem.sistemiBaslat();
 
-            // Sistem ilk kez çalıştırılıyorsa ve urunler.txt boşsa başlangıç ürünlerini ekle
             if (sistem.getUrunListesi().getBas() == null) {
                 sistem.urunEkle(new Urun(101, "Mekanik Klavye", "Elektronik", 850.0, 15));
                 sistem.urunEkle(new Urun(102, "Kablosuz Mouse", "Elektronik", 450.0, 25));
