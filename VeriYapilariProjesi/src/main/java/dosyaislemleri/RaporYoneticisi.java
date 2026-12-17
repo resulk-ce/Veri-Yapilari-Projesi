@@ -1,17 +1,17 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package dosyaislemleri;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+
 import varliklar.Siparis;
 import varliklar.Urun;
 import veriyapilari.BagliListe;
@@ -42,10 +42,6 @@ public class RaporYoneticisi {
         }
     }
 
-    /**
-     * Bekleyen ve tamamlanan siparişleri okuyarak toplam ciroyu, sipariş sayısını
-     * ve ürün bazlı satış adetlerini hesaplar; satis_raporu.txt dosyasına yazar.
-     */
     public String satisRaporuOlustur(BagliListe urunListesi, SiparisKuyrugu aktifKuyruk) {
         raporKlasorunuHazirla();
 
@@ -54,38 +50,45 @@ public class RaporYoneticisi {
         int tamamlananSiparisSayisi = 0;
         double toplamCiro = 0.0;
 
-        // Hazır koleksiyon kullanmadan ürün adetlerini paralel dizilerde tutalım
         String[] urunAdlari = new String[256];
         int[] urunAdetleri = new int[256];
         int benzersizUrunSayisi = 0;
 
-        // 1) Aktif kuyruktaki siparişleri sırayı bozmadan tara
-        if (aktifKuyruk != null && !aktifKuyruk.bosMu()) {
-            SiparisKuyrugu gecici = new SiparisKuyrugu();
-            while (!aktifKuyruk.bosMu()) {
-                Siparis s = aktifKuyruk.dequeue();
-                if (s != null) {
-                    toplamSiparisSayisi++;
-                    bekleyenSiparisSayisi++;
-                    toplamCiro += s.getToplamTutar();
-                    urunSayimlariniGuncelle(s.getUrunOzeti(), urunListesi, urunAdlari, urunAdetleri, benzersizUrunSayisi);
-                    benzersizUrunSayisi = hesaplananAdetSayisi(urunAdlari, benzersizUrunSayisi);
-                    gecici.enqueue(s);
+        boolean kuyrukTarandi = false;
+
+        // 1) RAM'deki aktif kuyruk mevcutsa sırasını bozmadan tara
+        if (aktifKuyruk != null) {
+            kuyrukTarandi = true;
+            if (!aktifKuyruk.bosMu()) {
+                SiparisKuyrugu gecici = new SiparisKuyrugu();
+                while (!aktifKuyruk.bosMu()) {
+                    Siparis s = aktifKuyruk.dequeue();
+                    if (s != null) {
+                        toplamSiparisSayisi++;
+                        bekleyenSiparisSayisi++;
+                        toplamCiro += s.getToplamTutar();
+                        urunSayimlariniGuncelle(s.getUrunOzeti(), urunListesi, urunAdlari, urunAdetleri, benzersizUrunSayisi);
+                        benzersizUrunSayisi = hesaplananAdetSayisi(urunAdlari, benzersizUrunSayisi);
+                        gecici.enqueue(s);
+                    }
                 }
-            }
-            while (!gecici.bosMu()) {
-                aktifKuyruk.enqueue(gecici.dequeue());
+                while (!gecici.bosMu()) {
+                    aktifKuyruk.enqueue(gecici.dequeue());
+                }
             }
         }
 
-        // 2) siparisler.txt ve tamamlanan_satislar.txt dosyalarını oku
         int[] dosyaSayaclari = new int[3]; // [0]=toplam, [1]=bekleyen, [2]=tamamlanan
         double[] ciroDizi = new double[1];
         ciroDizi[0] = toplamCiro;
 
-        benzersizUrunSayisi = siparisDosyasindanRaporVerisiTopla(
-                siparislerDosyasi, false, urunListesi, urunAdlari, urunAdetleri, benzersizUrunSayisi, dosyaSayaclari, ciroDizi);
+        // 2) Çift sayımı önlemek için siparisler.txt yalnızca aktifKuyruk null ise dosyadan okunur
+        if (!kuyrukTarandi) {
+            benzersizUrunSayisi = siparisDosyasindanRaporVerisiTopla(
+                    siparislerDosyasi, false, urunListesi, urunAdlari, urunAdetleri, benzersizUrunSayisi, dosyaSayaclari, ciroDizi);
+        }
 
+        // 3) Tamamlanan satışları her durumda rapora dahil et
         benzersizUrunSayisi = siparisDosyasindanRaporVerisiTopla(
                 tamamlananSatislarDosyasi, true, urunListesi, urunAdlari, urunAdetleri, benzersizUrunSayisi, dosyaSayaclari, ciroDizi);
 
@@ -94,7 +97,7 @@ public class RaporYoneticisi {
         tamamlananSiparisSayisi += dosyaSayaclari[2];
         toplamCiro = ciroDizi[0];
 
-        // En çok satılan ürünleri azalan sıraya göre sıralayalım (basit seçim sıralaması)
+        // En çok satılan ürünleri azalan sıraya göre sırala (Selection Sort)
         for (int i = 0; i < benzersizUrunSayisi - 1; i++) {
             int maxIdx = i;
             for (int j = i + 1; j < benzersizUrunSayisi; j++) {
@@ -141,10 +144,6 @@ public class RaporYoneticisi {
         return raporMetni;
     }
 
-    /**
-     * Bağlı listedeki stoğu esikDeger altına (veya eşit/altına) düşen ürünleri bulur,
-     * kritik_stok.txt dosyasına yazar ve özet metin döndürür.
-     */
     public String kritikStokRaporuOlustur(BagliListe urunListesi, int kritikEsik) {
         raporKlasorunuHazirla();
 
@@ -155,7 +154,7 @@ public class RaporYoneticisi {
         sb.append("         KRİTİK STOK RAPORU\n");
         sb.append("========================================\n");
         sb.append("Oluşturulma Zamanı : ").append(zaman).append("\n");
-        sb.append("Kritik Stok Eşiği  : < ").append(sinir).append(" adet\n");
+        sb.append("Kritik Stok Eşiği  : <= ").append(sinir).append(" adet\n");
         sb.append("----------------------------------------\n");
 
         int kritikUrunSayisi = 0;
@@ -163,7 +162,7 @@ public class RaporYoneticisi {
             Dugum gecici = urunListesi.getBas();
             while (gecici != null) {
                 Urun u = gecici.veri;
-                if (u != null && u.getStok() < sinir) {
+                if (u != null && u.getStok() <= sinir) {
                     kritikUrunSayisi++;
                     sb.append(String.format("  [ID: %d] %s (%s) -> Stok: %d adet | Fiyat: %.2f TL%n",
                             u.getId(), u.getAd(), u.getKategori(), u.getStok(), u.getFiyat()));
@@ -184,9 +183,6 @@ public class RaporYoneticisi {
         return raporMetni;
     }
 
-    /**
-     * islem_gecmisi.txt içeriğini okur; yoksa bilgilendirici mesaj döndürür.
-     */
     public String islemGecmisiOku() {
         File dosya = new File(islemGecmisiDosyasi);
         if (!dosya.exists() || dosya.length() == 0) {
@@ -194,7 +190,8 @@ public class RaporYoneticisi {
         }
 
         StringBuilder sb = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(new FileReader(dosya))) {
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new FileInputStream(dosya), StandardCharsets.UTF_8))) {
             String satir;
             while ((satir = br.readLine()) != null) {
                 if (!satir.trim().isEmpty()) {
@@ -223,7 +220,8 @@ public class RaporYoneticisi {
         }
 
         int sayac = mevcutSayi;
-        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
             String satir;
             while ((satir = br.readLine()) != null) {
                 satir = satir.trim();
@@ -238,7 +236,7 @@ public class RaporYoneticisi {
                     double tutar = Double.parseDouble(parcalar[3].trim().replace(",", "."));
                     String detay = parcalar[2].trim();
 
-                    sayaclar[0]++; // toplam
+                    sayaclar[0]++;
                     if (tamamlananDosyaMi) {
                         sayaclar[2]++;
                     } else {
@@ -289,7 +287,6 @@ public class RaporYoneticisi {
         if (idx < 0) {
             return 1;
         }
-        // Örneğin "Laptop x2" veya "Laptop (2 adet)" gibi ifadelerde yakın sayıyı arar
         String sonraki = kucukDetay.substring(Math.min(kucukDetay.length(), idx + adKucuk.length()));
         for (int i = 0; i < sonraki.length(); i++) {
             char ch = sonraki.charAt(i);
@@ -340,7 +337,8 @@ public class RaporYoneticisi {
     }
 
     private void metniDosyayaYaz(String dosyaYolu, String icerik) {
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(dosyaYolu, false))) {
+        try (BufferedWriter bw = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(dosyaYolu, false), StandardCharsets.UTF_8))) {
             bw.write(icerik);
         } catch (IOException e) {
             System.err.println("Rapor dosyası yazılamadı (" + dosyaYolu + "): " + e.getMessage());

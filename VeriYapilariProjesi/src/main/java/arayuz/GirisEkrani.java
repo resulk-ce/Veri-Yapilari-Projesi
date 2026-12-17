@@ -19,7 +19,6 @@ import javax.swing.SwingUtilities;
 import varliklar.Kullanici;
 import varliklar.Urun;
 import veriyapilari.SiparisYoneticisi;
-
 public class GirisEkrani extends JFrame {
 
     private SistemYoneticisi sistem;
@@ -140,8 +139,9 @@ public class GirisEkrani extends JFrame {
             return;
         }
 
-        Kullanici kullanici = ArayuzYardimcisi.kullaniciBul(ad);
-        if (kullanici == null || !kullanici.sifreDogrula(sifre)) {
+        // Giriş kontrolü Zeki'nin DosyaYoneticisi sınıfı üzerinden yapılır
+        Kullanici kullanici = sistem.getDosyaYoneticisi().girisKontrol(ad, sifre);
+        if (kullanici == null) {
             Tema.mesajGoster(this, "Giriş Başarısız", "Kullanıcı adı veya şifre hatalı!", true);
             txtSifre.setText("");
             return;
@@ -152,7 +152,7 @@ public class GirisEkrani extends JFrame {
     }
 
     private void kayitPenceresiniAc() {
-        new KayitEkrani(this).setVisible(true);
+       new KayitEkrani(this, sistem).setVisible(true);
     }
 
     
