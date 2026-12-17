@@ -1,1 +1,6 @@
+<<<<<<< HEAD
 zekiaslan; 214421; ADMIN; 111110.0
+=======
+Resul; Resul; MUSTERI; 1000000.0
+Resul Kızıltaş; Resul; ADMIN; 1.0E11
+>>>>>>> 656f502966b8c8ba22ae6ba977d3ae6fe88de657

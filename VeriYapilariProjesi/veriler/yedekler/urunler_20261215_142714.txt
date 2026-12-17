@@ -1,0 +1,13 @@
+101;Kablosuz Kulaklık;Elektronik;1250.0;14
+102;Oversize Hoodie;Moda;890.0;25
+103;Mekanik Klavye;Elektronik;1750.0;8
+104;Termos Matara;Yaşam;540.0;30
+105;Spor Sırt Çantası;Aksesuar;980.0;12
+106;Kahve Makinesi;Mutfak;2150.0;5
+107;Akıllı Saat;Elektronik;1920.0;10
+108;Minimal Masa Lambası;Yaşam;670.0;18
+109;Kablosuz Oyun Kolu;Elektronik;1480.0;9
+110;Taşınabilir Hoparlör;Elektronik;1120.0;16
+111;Polar Güneş Gözlüğü;Aksesuar;620.0;22
+112;Çelik Su Isıtıcı;Mutfak;840.0;11
+113;Power Bank;Elektronik;990.0;36

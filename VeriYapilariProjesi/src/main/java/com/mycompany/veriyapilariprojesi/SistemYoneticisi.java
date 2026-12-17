@@ -104,7 +104,21 @@ public class SistemYoneticisi {
     public void sepetiTutaraGoreSirala(boolean artan) {
         sepet.tutaraGoreSirala(artan);
     }
+    public void adaGoreSirala(boolean aDanZye) {
+    urunListesi.adaGoreSirala(aDanZye);
+}
+// 2. ve 3. Aşama: UrunAgaci (BST) filtreleme ve sıralı listeleme köprü metotları
+    public BagliListe agactanSiraliListele() {
+        return urunAgaci.inOrderListele();
+    }
 
+    public BagliListe fiyatAraliginaGoreFiltrele(double minFiyat, double maxFiyat) {
+        return urunAgaci.fiyatAraligiFiltrele(minFiyat, maxFiyat);
+    }
+
+    public BagliListe kategoriyeGoreFiltrele(String kategori) {
+        return urunAgaci.kategoriyeGoreFiltrele(kategori);
+    }
     // --- MEVCUT GETTER METOTLARIN ---
 
     public BagliListe getUrunListesi() {
