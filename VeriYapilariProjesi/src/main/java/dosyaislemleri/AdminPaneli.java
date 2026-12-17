@@ -1,9 +1,23 @@
 package dosyaislemleri;
 
+import arayuz.Tema;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.BasicStroke;
+import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GradientPaint;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -14,6 +28,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 import varliklar.Kullanici;
 import varliklar.Siparis;
@@ -44,6 +59,12 @@ public class AdminPaneli extends JFrame {
     private JTable siparisTablosu;
 
     private JTextArea raporCiktiAlani;
+
+    private int aktifSekmeIndex = 0;
+    private JButton btnSekmeUrun;
+    private JButton btnSekmeSiparis;
+    private JButton btnSekmeRapor;
+    private JTabbedPane sekmeler;
 
     public AdminPaneli(
             Kullanici aktifKullanici,
@@ -79,26 +100,152 @@ public class AdminPaneli extends JFrame {
     }
 
     private void bilesenleriKur() {
-        setTitle("Yönetici Paneli (ADMIN) - " + aktifKullanici.getKullaniciAdi());
-        setSize(920, 620);
+        setTitle("NovaSepet - Yönetici Paneli (" + aktifKullanici.getKullaniciAdi() + ")");
+        setSize(1080, 680);
+        setMinimumSize(new Dimension(920, 580));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLayout(new BorderLayout(8, 8));
 
-        JTabbedPane sekmeler = new JTabbedPane();
+        JPanel zemin = Tema.degradeArkaPlanPaneli();
+        zemin.setLayout(new BorderLayout(0, 12));
+        zemin.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        setContentPane(zemin);
+
+        zemin.add(ustBaslikKartiOlustur(), BorderLayout.NORTH);
+
+        sekmeler = new JTabbedPane();
         sekmeler.addTab("Ürün ve Stok Yönetimi", urunYonetimiSekmesiOlustur());
         sekmeler.addTab("Sipariş Kuyruğu", siparisKuyruguSekmesiOlustur());
         sekmeler.addTab("Raporlar ve İşlem Logları", raporVeLogSekmesiOlustur());
 
-        add(sekmeler, BorderLayout.CENTER);
+        JPanel sekmeGovde = new JPanel(new BorderLayout());
+        sekmeGovde.setOpaque(false);
+        sekmeGovde.add(sekmeler, BorderLayout.CENTER);
+        zemin.add(sekmeGovde, BorderLayout.CENTER);
+
+        sekmeler.setUI(new javax.swing.plaf.basic.BasicTabbedPaneUI() {
+            @Override
+            protected int calculateTabAreaHeight(int tabPlacement, int runCount, int maxTabHeight) {
+                return 0;
+            }
+
+            @Override
+            protected void paintTabArea(Graphics g, int tabPlacement, int selectedIndex) {
+            }
+        });
+
+        zemin.add(altBarOlustur(), BorderLayout.SOUTH);
+        sekmeSec(0);
+    }
+
+    private JPanel ustBaslikKartiOlustur() {
+        JPanel ustKart = Tema.buzluKartPaneli(20);
+        ustKart.setLayout(new BorderLayout(12, 6));
+        ustKart.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+
+        JPanel baslikMetin = new JPanel();
+        baslikMetin.setOpaque(false);
+        baslikMetin.setLayout(new BoxLayout(baslikMetin, BoxLayout.Y_AXIS));
+
+        JLabel lblBaslik = new JLabel("Yönetici Kontrol Paneli");
+        lblBaslik.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        lblBaslik.setForeground(Tema.YAZI);
+
+        JLabel lblAlt = new JLabel("Aktif Yönetici: " + aktifKullanici.getKullaniciAdi()
+                + "  •  Ürün, stok, sipariş kuyruğu ve log yönetimi");
+        lblAlt.setFont(Tema.NORMAL);
+        lblAlt.setForeground(Tema.YAZI_SOLUK);
+
+        baslikMetin.add(lblBaslik);
+        baslikMetin.add(Box.createVerticalStrut(3));
+        baslikMetin.add(lblAlt);
+
+        JPanel sekmeChipGrubu = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
+        sekmeChipGrubu.setOpaque(false);
+
+        btnSekmeUrun = sekmeChipButonu("Ürün ve Stok", 0);
+        btnSekmeSiparis = sekmeChipButonu("Sipariş Kuyruğu", 1);
+        btnSekmeRapor = sekmeChipButonu("Raporlar ve Loglar", 2);
+
+        sekmeChipGrubu.add(btnSekmeUrun);
+        sekmeChipGrubu.add(btnSekmeSiparis);
+        sekmeChipGrubu.add(btnSekmeRapor);
+
+        ustKart.add(baslikMetin, BorderLayout.WEST);
+        ustKart.add(sekmeChipGrubu, BorderLayout.EAST);
+        return ustKart;
+    }
+
+    private JButton sekmeChipButonu(final String yazi, final int index) {
+        final JButton b = new JButton(yazi) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                boolean secili = (aktifSekmeIndex == index);
+                int w = getWidth();
+                int h = getHeight();
+
+                if (secili) {
+                    g2.setPaint(new GradientPaint(0, 0, Tema.VURGU_MERCAN, w, h, new Color(247, 168, 152)));
+                } else {
+                    g2.setColor(getModel().isRollover()
+                            ? new Color(255, 240, 236, 245)
+                            : new Color(255, 255, 255, 215));
+                }
+                g2.fill(new RoundRectangle2D.Float(0, 0, w, h, h, h));
+
+                if (!secili) {
+                    g2.setStroke(new BasicStroke(1f));
+                    g2.setColor(new Color(216, 208, 234));
+                    g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, h, h));
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        b.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        b.setForeground(index == 0 ? Color.WHITE : Tema.YAZI);
+        b.setContentAreaFilled(false);
+        b.setFocusPainted(false);
+        b.setBorderPainted(false);
+        b.setMargin(new Insets(0, 0, 0, 0));
+        b.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
+        b.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        b.addActionListener(e -> sekmeSec(index));
+        return b;
+    }
+
+    private void sekmeSec(int index) {
+        aktifSekmeIndex = index;
+        if (sekmeler != null && index >= 0 && index < sekmeler.getTabCount()) {
+            sekmeler.setSelectedIndex(index);
+        }
+        if (btnSekmeUrun != null) {
+            btnSekmeUrun.setForeground(index == 0 ? Color.WHITE : Tema.YAZI);
+            btnSekmeUrun.repaint();
+        }
+        if (btnSekmeSiparis != null) {
+            btnSekmeSiparis.setForeground(index == 1 ? Color.WHITE : Tema.YAZI);
+            btnSekmeSiparis.repaint();
+        }
+        if (btnSekmeRapor != null) {
+            btnSekmeRapor.setForeground(index == 2 ? Color.WHITE : Tema.YAZI);
+            btnSekmeRapor.repaint();
+        }
     }
 
     private JPanel urunYonetimiSekmesiOlustur() {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JPanel anaBolunmus = new JPanel(new GridLayout(1, 2, 16, 0));
+        anaBolunmus.setOpaque(false);
 
-        JPanel formPanel = new JPanel(new GridLayout(2, 5, 8, 8));
-        formPanel.setBorder(BorderFactory.createTitledBorder("Ürün Bilgileri"));
+        JPanel solFormKart = Tema.buzluKartPaneli(20);
+        solFormKart.setLayout(new BorderLayout(0, 10));
+        solFormKart.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+
+        JLabel lblFormBaslik = new JLabel("Ürün Bilgileri ve Stok İşlemleri");
+        lblFormBaslik.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        lblFormBaslik.setForeground(Tema.YAZI);
 
         txtId = new JTextField();
         txtAd = new JTextField();
@@ -106,37 +253,54 @@ public class AdminPaneli extends JFrame {
         txtFiyat = new JTextField();
         txtStok = new JTextField();
 
-        formPanel.add(new JLabel("Ürün ID:"));
-        formPanel.add(new JLabel("Ürün Adı:"));
-        formPanel.add(new JLabel("Kategori:"));
-        formPanel.add(new JLabel("Fiyat (TL):"));
-        formPanel.add(new JLabel("Stok Adedi:"));
+        Tema.alanAyarla(txtId);
+        Tema.alanAyarla(txtAd);
+        Tema.alanAyarla(txtKategori);
+        Tema.alanAyarla(txtFiyat);
+        Tema.alanAyarla(txtStok);
 
-        formPanel.add(txtId);
-        formPanel.add(txtAd);
-        formPanel.add(txtKategori);
-        formPanel.add(txtFiyat);
-        formPanel.add(txtStok);
+        JPanel alanlarPanel = new JPanel();
+        alanlarPanel.setOpaque(false);
+        alanlarPanel.setLayout(new BoxLayout(alanlarPanel, BoxLayout.Y_AXIS));
 
-        JPanel butonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        JButton btnEkle = new JButton("Yeni Ürün Ekle");
-        JButton btnGuncelle = new JButton("Fiyat / Stok Güncelle");
-        JButton btnSil = new JButton("Seçili Ürünü Sil");
-        JButton btnYenile = new JButton("Listeyi Yenile");
+        alanlarPanel.add(alanSatiriOlustur("Ürün ID", txtId));
+        alanlarPanel.add(Box.createVerticalStrut(8));
+        alanlarPanel.add(alanSatiriOlustur("Ürün Adı", txtAd));
+        alanlarPanel.add(Box.createVerticalStrut(8));
+        alanlarPanel.add(alanSatiriOlustur("Kategori", txtKategori));
+        alanlarPanel.add(Box.createVerticalStrut(8));
+        alanlarPanel.add(alanSatiriOlustur("Fiyat (TL)", txtFiyat));
+        alanlarPanel.add(Box.createVerticalStrut(8));
+        alanlarPanel.add(alanSatiriOlustur("Stok Adedi", txtStok));
+
+        JButton btnEkle = Tema.buton("Yeni Ürün Ekle");
+        JButton btnGuncelle = Tema.ikincilButon("Fiyat / Stok Güncelle");
+        JButton btnSil = Tema.ikincilButon("Seçili Ürünü Sil");
+        JButton btnYenile = Tema.ikincilButon("Listeyi Yenile");
 
         btnEkle.addActionListener(e -> urunEkle());
         btnGuncelle.addActionListener(e -> urunGuncelle());
         btnSil.addActionListener(e -> seciliUrunuSil());
         btnYenile.addActionListener(e -> tablolariYenile());
 
-        butonPanel.add(btnEkle);
-        butonPanel.add(btnGuncelle);
-        butonPanel.add(btnSil);
-        butonPanel.add(btnYenile);
+        JPanel aksiyonIzgara = new JPanel(new GridLayout(2, 2, 8, 8));
+        aksiyonIzgara.setOpaque(false);
+        aksiyonIzgara.add(btnEkle);
+        aksiyonIzgara.add(btnGuncelle);
+        aksiyonIzgara.add(btnSil);
+        aksiyonIzgara.add(btnYenile);
 
-        JPanel ustPanel = new JPanel(new BorderLayout(4, 4));
-        ustPanel.add(formPanel, BorderLayout.CENTER);
-        ustPanel.add(butonPanel, BorderLayout.SOUTH);
+        solFormKart.add(lblFormBaslik, BorderLayout.NORTH);
+        solFormKart.add(alanlarPanel, BorderLayout.CENTER);
+        solFormKart.add(aksiyonIzgara, BorderLayout.SOUTH);
+
+        JPanel sagTabloKart = Tema.buzluKartPaneli(20);
+        sagTabloKart.setLayout(new BorderLayout(0, 10));
+        sagTabloKart.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+
+        JLabel lblTabloBaslik = new JLabel("Mevcut Ürünler (Düzenlemek veya silmek için satır seçin)");
+        lblTabloBaslik.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        lblTabloBaslik.setForeground(Tema.YAZI);
 
         urunTabloModel = new DefaultTableModel(new Object[]{"ID", "Ad", "Kategori", "Fiyat", "Stok"}, 0) {
             @Override
@@ -145,30 +309,65 @@ public class AdminPaneli extends JFrame {
             }
         };
         urunTablosu = new JTable(urunTabloModel);
+        urunTablosu.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        Tema.tabloAyarla(urunTablosu);
+        urunTablosu.getColumnModel().getColumn(0).setMaxWidth(70);
+        urunTablosu.getColumnModel().getColumn(4).setMaxWidth(85);
         urunTablosu.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 seciliSatiriFormaAktar();
             }
         });
 
-        panel.add(ustPanel, BorderLayout.NORTH);
-        panel.add(new JScrollPane(urunTablosu), BorderLayout.CENTER);
-        return panel;
+        JScrollPane tabloKaydirma = new JScrollPane(urunTablosu);
+        tabloKaydirma.setBorder(null);
+        tabloKaydirma.getViewport().setBackground(Color.WHITE);
+
+        sagTabloKart.add(lblTabloBaslik, BorderLayout.NORTH);
+        sagTabloKart.add(tabloKaydirma, BorderLayout.CENTER);
+
+        anaBolunmus.add(solFormKart);
+        anaBolunmus.add(sagTabloKart);
+        return anaBolunmus;
+    }
+
+    private JPanel alanSatiriOlustur(String baslik, JTextField alan) {
+        JPanel p = new JPanel(new BorderLayout(0, 4));
+        p.setOpaque(false);
+        JLabel l = new JLabel(baslik);
+        l.setFont(Tema.KALIN);
+        l.setForeground(Tema.YAZI);
+        p.add(l, BorderLayout.NORTH);
+        p.add(alan, BorderLayout.CENTER);
+        return p;
     }
 
     private JPanel siparisKuyruguSekmesiOlustur() {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JPanel kart = Tema.buzluKartPaneli(20);
+        kart.setLayout(new BorderLayout(0, 12));
+        kart.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
 
-        JPanel ustButonlar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        JButton btnSiradakiSiparis = new JButton("Sıradaki Siparişi İşleme Al");
-        JButton btnSiparisYenile = new JButton("Kuyruğu Yenile");
+        JPanel ustBar = new JPanel(new BorderLayout());
+        ustBar.setOpaque(false);
+
+        JLabel lblBaslik = new JLabel("Aktif Sipariş Kuyruğu");
+        lblBaslik.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        lblBaslik.setForeground(Tema.YAZI);
+
+        JPanel butonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        butonPanel.setOpaque(false);
+
+        JButton btnSiradakiSiparis = Tema.buton("Sıradaki Siparişi İşleme Al");
+        JButton btnSiparisYenile = Tema.ikincilButon("Kuyruğu Yenile");
 
         btnSiradakiSiparis.addActionListener(e -> siradakiSiparisiIslemeAl());
         btnSiparisYenile.addActionListener(e -> siparisTablosunuYenile());
 
-        ustButonlar.add(btnSiradakiSiparis);
-        ustButonlar.add(btnSiparisYenile);
+        butonPanel.add(btnSiparisYenile);
+        butonPanel.add(btnSiradakiSiparis);
+
+        ustBar.add(lblBaslik, BorderLayout.WEST);
+        ustBar.add(butonPanel, BorderLayout.EAST);
 
         siparisTabloModel = new DefaultTableModel(
                 new Object[]{"Sipariş ID", "Müşteri", "Ürünler", "Toplam Tutar", "Durum"}, 0) {
@@ -178,22 +377,34 @@ public class AdminPaneli extends JFrame {
             }
         };
         siparisTablosu = new JTable(siparisTabloModel);
+        siparisTablosu.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        Tema.tabloAyarla(siparisTablosu);
+        siparisTablosu.getColumnModel().getColumn(0).setMaxWidth(100);
 
-        panel.add(ustButonlar, BorderLayout.NORTH);
-        panel.add(new JScrollPane(siparisTablosu), BorderLayout.CENTER);
-        return panel;
+        JScrollPane kaydirma = new JScrollPane(siparisTablosu);
+        kaydirma.setBorder(null);
+        kaydirma.getViewport().setBackground(Color.WHITE);
+
+        kart.add(ustBar, BorderLayout.NORTH);
+        kart.add(kaydirma, BorderLayout.CENTER);
+        return kart;
     }
 
     private JPanel raporVeLogSekmesiOlustur() {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JPanel kart = Tema.buzluKartPaneli(20);
+        kart.setLayout(new BorderLayout(0, 12));
+        kart.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
 
-        JPanel kontrolPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel kontrolPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        kontrolPanel.setOpaque(false);
+
         txtKritikEsik = new JTextField("5", 4);
+        Tema.alanAyarla(txtKritikEsik);
+        txtKritikEsik.setPreferredSize(new Dimension(64, 34));
 
-        JButton btnSatisRaporu = new JButton("Satış Özeti Raporu Oluştur");
-        JButton btnKritikStok = new JButton("Kritik Stok Raporu Oluştur");
-        JButton btnLogGoster = new JButton("İşlem Loglarını Göster");
+        JButton btnSatisRaporu = Tema.buton("Satış Özeti Raporu");
+        JButton btnKritikStok = Tema.ikincilButon("Kritik Stok Raporu");
+        JButton btnLogGoster = Tema.ikincilButon("İşlem Loglarını Göster");
 
         btnSatisRaporu.addActionListener(e -> {
             String rapor = raporYoneticisi.satisRaporuOlustur(urunListesi, siparisKuyrugu);
@@ -215,18 +426,38 @@ public class AdminPaneli extends JFrame {
 
         btnLogGoster.addActionListener(e -> raporCiktiAlani.setText(raporYoneticisi.islemGecmisiOku()));
 
+        JLabel lblEsik = new JLabel("Kritik Eşik:");
+        lblEsik.setFont(Tema.KALIN);
+        lblEsik.setForeground(Tema.YAZI);
+
         kontrolPanel.add(btnSatisRaporu);
-        kontrolPanel.add(new JLabel("Kritik Eşik:"));
+        kontrolPanel.add(lblEsik);
         kontrolPanel.add(txtKritikEsik);
         kontrolPanel.add(btnKritikStok);
         kontrolPanel.add(btnLogGoster);
 
         raporCiktiAlani = new JTextArea();
         raporCiktiAlani.setEditable(false);
+        raporCiktiAlani.setFont(new Font("Consolas", Font.PLAIN, 13));
+        raporCiktiAlani.setForeground(Tema.YAZI);
+        raporCiktiAlani.setBackground(Color.WHITE);
+        raporCiktiAlani.setMargin(new Insets(12, 14, 12, 14));
 
-        panel.add(kontrolPanel, BorderLayout.NORTH);
-        panel.add(new JScrollPane(raporCiktiAlani), BorderLayout.CENTER);
-        return panel;
+        JScrollPane kaydirma = new JScrollPane(raporCiktiAlani);
+        kaydirma.setBorder(BorderFactory.createLineBorder(new Color(220, 214, 234), 1, true));
+
+        kart.add(kontrolPanel, BorderLayout.NORTH);
+        kart.add(kaydirma, BorderLayout.CENTER);
+        return kart;
+    }
+
+    private JPanel altBarOlustur() {
+        JPanel alt = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        alt.setOpaque(false);
+        JButton btnKapat = Tema.ikincilButon("Kapat");
+        btnKapat.addActionListener(e -> dispose());
+        alt.add(btnKapat);
+        return alt;
     }
 
     private void seciliSatiriFormaAktar() {
