@@ -155,23 +155,5 @@ public class GirisEkrani extends JFrame {
         new KayitEkrani(this).setVisible(true);
     }
 
-    public static void main(String[] args) {
-        Tema.temaYukle();
-        SwingUtilities.invokeLater(() -> {
-            SistemYoneticisi sistem = new SistemYoneticisi();
-            sistem.sistemiBaslat();
-
-            // sistem.sistemiBaslat() zaten ürünleri yüklediyse aynı ID'li ürünleri tekrar ekleme
-            Urun[] urunler = ArayuzYardimcisi.urunleriOku();
-            for (int i = 0; i < urunler.length; i++) {
-                if (urunler[i] != null && sistem.urunAra(urunler[i].getId()) == null) {
-                    sistem.urunEkle(urunler[i]);
-                }
-            }
-
-            SiparisYoneticisi siparisYoneticisi = new SiparisYoneticisi(
-                    sistem.getSiparisKuyrugu(), sistem.getIslemYigini());
-            new GirisEkrani(sistem, siparisYoneticisi).setVisible(true);
-        });
-    }
+    
 }
