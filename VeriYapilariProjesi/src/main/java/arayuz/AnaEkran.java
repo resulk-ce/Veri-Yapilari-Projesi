@@ -54,6 +54,7 @@ import veriyapilari.BagliListe;
 import veriyapilari.Sepet;
 import veriyapilari.SiparisYoneticisi;
 
+// ana katalog ekrani urunleri listeleme filtreleme sepete ekleme ve profil islemleri buradan yonetiliyor
 public class AnaEkran extends JFrame {
 
     private enum SimgeTuru {
@@ -86,7 +87,7 @@ public class AnaEkran extends JFrame {
     private boolean fiyatFiltreAktif = false;
     private double filtreMin = 0.0;
     private double filtreMax = Double.MAX_VALUE;
-    private int siralamaModu = 0; // 0: yok, 1: ucuzdan pahalıya, 2: pahalıdan ucuza, 3: A-Z
+    private int siralamaModu = 0;
 
     private JButton btnSepet;
     private JLabel lblProfilAd;
@@ -101,6 +102,7 @@ public class AnaEkran extends JFrame {
     private Component profilKaynakBilesen;
     private AWTEventListener disTiklamaDinleyici;
 
+    // kurucu metotta ortak sepeti baglayip bildirim ve acilir profil menusu icin katmanli yapiyi kurdum
     public AnaEkran(SistemYoneticisi sistem, SiparisYoneticisi siparisYoneticisi, Kullanici kullanici) {
         this.sistem = sistem;
         this.siparisYoneticisi = siparisYoneticisi;
@@ -149,6 +151,7 @@ public class AnaEkran extends JFrame {
             }
         });
 
+        // profil menusunun disina tiklaninca menuyu kapatan dinleyici
         disTiklamaDinleyici = event -> {
             if (!(event instanceof MouseEvent) || !profilMenuKarti.isVisible()) {
                 return;
@@ -179,6 +182,7 @@ public class AnaEkran extends JFrame {
         yerlesimiGuncelle();
     }
 
+    // urun gorseli yoksa kodla otomatik png cizip urunler klasorune kaydediyorum
     private void baslangicUrunFotolariniHazirla() {
         File klasor = new File("urunler");
         if (!klasor.exists()) {
@@ -310,6 +314,7 @@ public class AnaEkran extends JFrame {
         }
     }
 
+    // harici ikon dosyasi yerine graphics2d ile vektorel simgeler cizdim
     private Icon simgeOlustur(final SimgeTuru tur, final Color renk) {
         return new Icon() {
             @Override
@@ -533,6 +538,7 @@ public class AnaEkran extends JFrame {
         toastZamanlayici.restart();
     }
 
+    // sag ustteki profil menusu ad sifre telefon ve cikis islemleri buradan aciliyor
     private JPanel profilKapsuluOlustur() {
         final Image hariciAvatar = hariciResimYukle(
                 "urunler" + File.separator + "avatar.png",
@@ -805,6 +811,7 @@ public class AnaEkran extends JFrame {
         geciciMesajGoster("Telefon numarası kaydedildi: " + telefonNo);
     }
 
+    // ust menu cubugu admin girisinde urun ekle ve yonetici paneli butonlarini da gosteriyor
     private JPanel ustMenuBarOlustur() {
         JPanel bar = Tema.buzluKartPaneli(24);
         bar.setLayout(new BorderLayout(14, 0));
@@ -941,6 +948,7 @@ public class AnaEkran extends JFrame {
         return sarici;
     }
 
+    // cardlayout ile kart ve tablo gorunumu arasinda gecis yaptiriyorum
     private JPanel ortaVitrinPaneliOlustur() {
         JPanel merkez = new JPanel(new BorderLayout(0, 10));
         merkez.setOpaque(false);
@@ -1118,6 +1126,7 @@ public class AnaEkran extends JFrame {
         g2.drawLine(o2X - 15, masaY - 12, o2X - 15, masaY);
     }
 
+    // siralama butonlari bagli listedeki siralama metotlarini cagiriyor
     private JPanel kategoriVeSiralamaPaneliOlustur() {
         JPanel tekSatir = new JPanel(new BorderLayout(12, 0));
         tekSatir.setOpaque(false);
@@ -1483,6 +1492,7 @@ public class AnaEkran extends JFrame {
         kategoriCipleriniYenile();
     }
 
+    // kategori ve fiyat filtresi icin yeni bagli liste donduren yardimci metotlar
     private BagliListe kategoriFiltreliListeOlustur(String kategori) {
         BagliListe sonuc = new BagliListe();
         BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
@@ -1509,6 +1519,7 @@ public class AnaEkran extends JFrame {
         return sonuc;
     }
 
+    // arama kutusuna sayi yazilirsa id ile arama yapilir yazi yazilirsa isim icinde aranir
     private void tabloyuDoldur() {
         tabloModeli.setRowCount(0);
         urunKartIzgarasi.removeAll();
@@ -1622,6 +1633,7 @@ public class AnaEkran extends JFrame {
         btnSepet.setText("Sepet (" + sepet.elemanSayisi() + ")");
     }
 
+    // cikis yaparken sepette urun varsa onay alip sepeti temizliyorum
     private void cikisYap() {
         profilMenusunuKapat();
         if (!sepet.bosMu()) {
@@ -1636,6 +1648,7 @@ public class AnaEkran extends JFrame {
         new GirisEkrani(sistem, siparisYoneticisi).setVisible(true);
     }
 
+    // uygulama kapanirken verileri dosyaya kaydediyorum
     private void uygulamayiKapat() {
         if (disTiklamaDinleyici != null) {
             java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(disTiklamaDinleyici);
