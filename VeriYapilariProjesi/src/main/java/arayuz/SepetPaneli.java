@@ -310,9 +310,11 @@ public class SepetPaneli extends JDialog {
             hata("Lütfen bir kupon kodu girin.");
             return;
         }
-        // Kupon / Sepet sınıfındaki mevcut kupon metodunu buraya bağla
-        hata("Kupon kontrol metodu henüz tanımlı değil.");
-        ekraniYenile();
+        if(sistem.sepeteKuponKoduUygula(kod)){
+            javax.swing.JOptionPane.showMessageDialog(this, "Kupon başarıyla uygulandı!", "Başarılı", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+        }else{
+            hata("Geçersiz kupon kodu veya minimum sepet tutarı karşılanmıyor.");
+        }
     }
 
     private void seciliUrunuCikar() {
