@@ -1,5 +1,6 @@
 package arayuz;
 
+import com.mycompany.veriyapilariprojesi.SistemYoneticisi;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -25,6 +26,8 @@ import varliklar.Kullanici;
 
 public class KayitEkrani extends JDialog {
 
+    private final SistemYoneticisi sistem;
+
     private JTextField txtAd;
     private JPasswordField txtSifre;
     private JPasswordField txtSifreTekrar;
@@ -33,8 +36,9 @@ public class KayitEkrani extends JDialog {
     private JButton btnAliciSec;
     private JButton btnSaticiSec;
 
-    public KayitEkrani(JFrame sahip) {
+    public KayitEkrani(JFrame sahip, SistemYoneticisi sistem) {
         super(sahip, "Yeni Hesap Kaydı", true);
+        this.sistem = sistem;
 
         setSize(440, 595);
         setResizable(false);
@@ -243,12 +247,7 @@ public class KayitEkrani extends JDialog {
             return;
         }
 
-        if (ArayuzYardimcisi.kullaniciBul(yeni.getKullaniciAdi()) != null) {
-            uyari("Bu kullanıcı adı zaten kayıtlı. Başka bir ad deneyin.");
-            return;
-        }
-
-        ArayuzYardimcisi.kullaniciEkle(yeni);
+        sistem.getDosyaYoneticisi().kullaniciKaydet(yeni);
         Tema.mesajGoster(this, "Bilgi",
                 (saticiSecili ? "Satıcı" : "Alıcı") + " kaydı başarılı! Şimdi giriş yapabilirsiniz.",
                 false);

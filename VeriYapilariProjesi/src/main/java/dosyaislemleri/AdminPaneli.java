@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- 
 package dosyaislemleri;
 
 import java.awt.BorderLayout;
@@ -34,7 +30,6 @@ public class AdminPaneli extends JFrame {
     private final DosyaYoneticisi dosyaYoneticisi;
     private final RaporYoneticisi raporYoneticisi;
 
-    // Ürün & Stok formu alanları
     private JTextField txtId;
     private JTextField txtAd;
     private JTextField txtKategori;
@@ -329,12 +324,11 @@ public class AdminPaneli extends JFrame {
             return;
         }
 
-        // Bağlı listeden silme işlemi BagliListe sınıfındaki silme metoduna göre uyarlanmalıdır
-        boolean silindi = bagliListedenIdIleSil(id);
-        if (!silindi) {
+        if (urunListesi == null || idIleUrunBul(id) == null) {
             JOptionPane.showMessageDialog(this, "Ürün bağlı listeden silinemedi.");
             return;
         }
+        urunListesi.urunSil(id);
 
         dosyaYoneticisi.urunleriKaydet(urunListesi);
         dosyaYoneticisi.logKaydet(aktifKullanici.getKullaniciAdi(), "Ürün silindi: " + ad + " (ID:" + id + ")");
@@ -406,11 +400,11 @@ public class AdminPaneli extends JFrame {
             Siparis s = siparisKuyrugu.dequeue();
             if (s != null) {
                 siparisTabloModel.addRow(new Object[]{
-                    s.getSiparisId(),
-                    s.getKullaniciAdi(),
-                    s.getUrunOzeti(),
-                    s.getToplamTutar(),
-                    s.getDurum()
+                        s.getSiparisId(),
+                        s.getMusteriAdi(),
+                        s.getUrunOzeti(),
+                        s.getToplamTutar(),
+                        s.getDurum()
                 });
                 gecici.enqueue(s);
             }
@@ -434,28 +428,6 @@ public class AdminPaneli extends JFrame {
         return null;
     }
 
-    private boolean bagliListedenIdIleSil(int id) {
-        if (urunListesi == null || urunListesi.getBas() == null) {
-            return false;
-        }
-        // BagliListe sınıfınızda kendi silme metodunuz varsa (ör. sil(id)) doğrudan onu çağırabilirsiniz.
-        Dugum onceki = null;
-        Dugum suanki = urunListesi.getBas();
-        while (suanki != null) {
-            if (suanki.veri != null && suanki.veri.getId() == id) {
-                if (onceki == null) {
-                    // Baş düğümü silme için BagliListe'de setter/metot varsa kullanın
-                    return false;
-                }
-                onceki.sonraki = suanki.sonraki;
-                return true;
-            }
-            onceki = suanki;
-            suanki = suanki.sonraki;
-        }
-        return false;
-    }
-
     private void formuTemizle() {
         txtId.setText("");
         txtAd.setText("");
@@ -463,4 +435,4 @@ public class AdminPaneli extends JFrame {
         txtFiyat.setText("");
         txtStok.setText("");
     }
-}*/
+}
