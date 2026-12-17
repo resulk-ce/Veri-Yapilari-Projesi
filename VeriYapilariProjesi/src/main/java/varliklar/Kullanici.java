@@ -84,9 +84,9 @@ public class Kullanici {
     }
 
     // kullanicilar.txt dosyası için 4 sütunlu format: kullaniciAdi; sifre; rol; butce
-    public String toDosyaFormati() {
-        return kullaniciAdi + "; " + sifre + "; " + rol + "; " + butce;
-    }
+   public String toDosyaFormati() {
+    return kullaniciAdi + ";" + sifre + ";" + rol + ";" + butce;
+}
 
     @Override
     public String toString() {

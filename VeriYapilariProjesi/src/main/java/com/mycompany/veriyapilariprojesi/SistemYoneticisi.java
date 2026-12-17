@@ -144,4 +144,15 @@ public class SistemYoneticisi {
     public DosyaYoneticisi getDosyaYoneticisi() {
         return dosyaYoneticisi;
     }
+    public boolean sepeteKuponKoduUygula(String kod) {
+    if (kod == null) return false;
+    String temiz = kod.trim().toUpperCase();
+    varliklar.Kupon kupon = null;
+    if ("INDIRIM10".equals(temiz)) {
+        kupon = new varliklar.Kupon("INDIRIM10", 0.10, 0.0);
+    } else if ("YAZ20".equals(temiz)) {
+        kupon = new varliklar.Kupon("YAZ20", 0.20, 500.0);
+    }
+    return kupon != null && sepet.kuponUygula(kupon);
+}
 }
