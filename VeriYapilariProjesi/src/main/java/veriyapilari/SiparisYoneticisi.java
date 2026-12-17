@@ -18,7 +18,7 @@ public class SiparisYoneticisi{
     public Siparis siparisOlustur(Kullanici musteri,Sepet sepet){
         if(sepet ==null || sepet.bosMu()){
             System.out.println("Hata: Sepet boş olduğu için sipariş oluşturulamadı");
-        return null;
+            return null;
         }
         if(!sepet.tumStoklarYeterliMi()){
             System.out.println("Hata: Sepetteki bazı ürünlerin stoğu yetersiz. Sipariş iptal edildi.");
@@ -49,13 +49,13 @@ public class SiparisYoneticisi{
         System.out.println("Sipariş başarıyla oluşturuldu: "+yeniSiparis.toString());
         return yeniSiparis;
     }
-    
+
     public Siparis siparisOlustur(String musteriAdi,Sepet sepet){
         if(sepet == null || sepet.bosMu()){
             System.out.println("Hata: Sepet boş oldugu için sipariş oluşturulamadı.");
             return null;
         }
-    
+
         if(!sepet.tumStoklarYeterliMi()){
             System.out.println("Hata: Sepetteki bazı ürünlerin stoğu yetersiz .Sipariş iptal edildi.");
             return null;
@@ -90,7 +90,7 @@ public class SiparisYoneticisi{
         if(siparis ==null){
             return false;
         }
-        
+
         String mevcutDurum=siparis.getDurum();
         if("Bekliyor".equalsIgnoreCase(mevcutDurum)){
             siparis.setDurum("Hazırlanıyor");
@@ -107,7 +107,7 @@ public class SiparisYoneticisi{
         System.out.println("Sipariş #"+siparis.getSiparisId()+" yeni durumu: "+siparis.getDurum());
         return true;
     }
-    
+
     public SiparisKuyrugu getSiparisKuyrugu(){
         return siparisKuyrugu;
     }

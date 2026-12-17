@@ -1,948 +1,1659 @@
-package arayuz; // Arayüz (Swing) bileşenlerinin bulunduğu paket
+package arayuz;
 
-import com.mycompany.veriyapilariprojesi.SistemYoneticisi; // Merkezi yönetici ve veri yapıları servis sınıfı
-import varliklar.Urun; // Ürün varlık sınıfı
-import veriyapilari.BagliListe; // Hazır koleksiyon yerine kullanılan özel bağlı liste yapısı
+import com.mycompany.veriyapilariprojesi.SistemYoneticisi;
+import dosyaislemleri.AdminPaneli;
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GradientPaint;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridLayout;
+import java.awt.Image;
+import java.awt.Insets;
+import java.awt.Point;
+import java.awt.RenderingHints;
+import java.awt.event.AWTEventListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import javax.imageio.ImageIO;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.table.DefaultTableModel;
+import varliklar.Kullanici;
+import varliklar.Urun;
+import veriyapilari.BagliListe;
+import veriyapilari.Sepet;
+import veriyapilari.SiparisYoneticisi;
 
-import javax.swing.*; // Swing pencere, panel, buton ve kaydırma bileşenleri
-import javax.swing.border.EmptyBorder; // İç boşluk ayarları için
-import java.awt.*; // Renk, yazı tipi, özel çizim ve yerleşim yöneticileri
-
-/**
- * NovaSepet - Ana Ekran (AnaEkran)
- * Koyu kömür zemin ve elektrik lime (#9EF01A) cam arayüz:
- * - Üst araç çubuğunda İsme Göre Sırala (A-Z) butonu, arama ve kullanıcı/çıkış alanı
- * - Sol menüde Katalog, Sepetim ve Kartım / Bütçe butonları + dairesel Bütçe göstergesi
- * - Orta panelde Katalog, Sepetim — Detaylı Görünüm veya ButceEkrani (kart ile bakiye yükleme)
- * - Sağ panelde bütçe özeti, sıralama, kupon, bütçe aşımı sorgulama, Undo ve Siparişi Tamamla
- */
+// ana katalog ekrani urunleri listeleme filtreleme sepete ekleme ve profil islemleri buradan yonetiliyor
 public class AnaEkran extends JFrame {
 
-    private static final Color ARKA_UST = new Color(11, 13, 15);
-    private static final Color ARKA_ALT = new Color(16, 19, 22);
-    private static final Color CAM_KART = new Color(24, 28, 32, 215);
-    private static final Color CAM_KENAR = new Color(255, 255, 255, 26);
-    private static final Color KUTU_KOYU = new Color(14, 17, 20, 225);
+    private enum SimgeTuru {
+        ANA_SAYFA, BUTCE, SEPET, KART_TABLO, ARA,
+        KAT_TUMU, KAT_ELEKTRONIK, KAT_AKSESUAR, KAT_KITAP, KAT_GIYIM, KAT_GENEL,
+        SIRALA, URUN_EKLE
+    }
 
-    private static final Color METIN_BEYAZ = new Color(243, 244, 246);
-    private static final Color METIN_GRI = new Color(156, 163, 175);
-    private static final Color LIME_PARLAK = new Color(158, 240, 26); // #9EF01A
-    private static final Color LIME_KOYU = new Color(112, 180, 12);
-    private static final Color LIME_DOLGU = new Color(158, 240, 26, 36);
-    private static final Color HATA_KIRMIZI = new Color(244, 63, 94);
-    private static final Color BASARI_YESIL = new Color(52, 211, 153);
+    private static final String TUMU = "Tümü";
 
-    private static final Font YAZI = new Font("Dialog", Font.PLAIN, 13);
-    private static final Font KALIN = new Font("Dialog", Font.BOLD, 13);
+    private SistemYoneticisi sistem;
+    private SiparisYoneticisi siparisYoneticisi;
+    private Kullanici kullanici;
+    private Sepet sepet;
 
-    private final SistemYoneticisi sistemYoneticisi = new SistemYoneticisi();
-    private final String kullaniciAdi;
-    private final String rol;
-    private final double baslangicButce = 5000.0;
-    private double butce = baslangicButce; // VY-028 kullanıcı bütçesi
-
-    // Hazır koleksiyon kullanmadan ürün ID ve seçili miktarları paralel dizilerde tutuyorum
-    private int[] urunIdleri = new int[0];
-    private int[] seciliMiktarlar = new int[0];
-
-    private String seciliKategori = "Tümü";
-    private int aktifSiralama = 0; // 0: varsayılan, 1: ucuzdan pahalıya, -1: pahalıdan ucuza, 2: isme göre (A-Z)
-
-    private JButton btnKatalog;
-    private JButton btnSepetOdak;
-    private JButton btnButceKart;
-    private JLabel lblButceDeger;
-    private JPanel daireselButcePaneli;
-
+    private String gorunenKullaniciAdi;
+    private String telefonNo = "";
+    private String seciliKategori = TUMU;
+    private DefaultTableModel tabloModeli;
+    private JTable tablo;
     private JTextField txtArama;
     private JPanel kategoriChipPaneli;
-    private JPanel kartIzgaraPaneli;
-    private JLabel lblDurum;
+    private JPanel urunKartIzgarasi;
+    private JPanel merkezKartDegistirici;
+    private CardLayout merkezKartDuzeni;
+    private boolean kartGorunumuAktif = true;
 
-    private CardLayout ortaKartDuzeni;
-    private JPanel ortaKartKapsayici;
-    private SepetPaneli ortaSepetPaneli;
-    private SepetPaneli sagSepetPaneli;
-    private ButceEkrani butceEkrani;
+    private JTextField txtMinFiyat;
+    private JTextField txtMaxFiyat;
+    private boolean fiyatFiltreAktif = false;
+    private double filtreMin = 0.0;
+    private double filtreMax = Double.MAX_VALUE;
+    private int siralamaModu = 0;
 
-    public AnaEkran() {
-        this("Fatih", "MUSTERI");
-    }
+    private JButton btnSepet;
+    private JLabel lblProfilAd;
 
-    public AnaEkran(String kullaniciAdi, String rol) {
-        this.kullaniciAdi = (kullaniciAdi == null || kullaniciAdi.isBlank()) ? "Fatih" : kullaniciAdi;
-        this.rol = (rol == null || rol.isBlank()) ? "MUSTERI" : rol;
+    private JLayeredPane katmanliKok;
+    private JPanel anaIcerikPaneli;
+    private JPanel toastPaneli;
+    private JLabel lblToastMesaj;
+    private Timer toastZamanlayici;
 
-        setTitle("NovaSepet — Katalog & Sepet");
-        setSize(1360, 820);
-        setMinimumSize(new Dimension(1100, 700));
+    private JPanel profilMenuKarti;
+    private Component profilKaynakBilesen;
+    private AWTEventListener disTiklamaDinleyici;
+
+    // kurucu metotta ortak sepeti baglayip bildirim ve acilir profil menusu icin katmanli yapiyi kurdum
+    public AnaEkran(SistemYoneticisi sistem, SiparisYoneticisi siparisYoneticisi, Kullanici kullanici) {
+        this.sistem = sistem;
+        this.siparisYoneticisi = siparisYoneticisi;
+        this.kullanici = kullanici;
+        this.sepet = sistem.getSepet();
+        this.gorunenKullaniciAdi = kullanici.getKullaniciAdi();
+
+        setTitle("NovaSepet - Ürün Kataloğu");
+        setSize(1366, 800);
+        setMinimumSize(new Dimension(1120, 680));
         setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-        sistemYoneticisi.sistemiBaslat();
-        varsayilanUrunleriYukleEgerBosSa();
+        katmanliKok = new JLayeredPane();
+        setContentPane(katmanliKok);
 
-        ekraniKur();
-        katalogKartlariniYenile();
-        ortaModDegistir("KATALOG");
-    }
+        anaIcerikPaneli = Tema.degradeArkaPlanPaneli();
+        anaIcerikPaneli.setBorder(BorderFactory.createEmptyBorder(14, 18, 18, 18));
 
-    public SistemYoneticisi getSistemYoneticisi() {
-        return sistemYoneticisi;
-    }
+        anaIcerikPaneli.add(ustMenuBarOlustur(), BorderLayout.NORTH);
+        anaIcerikPaneli.add(ortaVitrinPaneliOlustur(), BorderLayout.CENTER);
 
-    public String getKullaniciAdi() {
-        return kullaniciAdi;
-    }
+        katmanliKok.add(anaIcerikPaneli, JLayeredPane.DEFAULT_LAYER);
+        toastPaneliniOlustur();
+        katmanliKok.add(toastPaneli, JLayeredPane.POPUP_LAYER);
 
-    public double getButce() {
-        return butce;
-    }
+        profilMenuKartiniOlustur();
+        katmanliKok.add(profilMenuKarti, JLayeredPane.DRAG_LAYER);
 
-    // Bütçe güncellendiğinde sol dairesel göstergeyi, ButceEkrani'ni ve iki sepet panelini senkronize eder
-    public void butceGuncelle(double yeniButce) {
-        this.butce = Math.max(0.0, yeniButce);
-        if (lblButceDeger != null) {
-            lblButceDeger.setText(String.format("%.2f TL", this.butce));
-        }
-        if (daireselButcePaneli != null) {
-            daireselButcePaneli.repaint();
-        }
-        if (butceEkrani != null) {
-            butceEkrani.gorunumuGuncelle();
-        }
-        if (ortaSepetPaneli != null) {
-            ortaSepetPaneli.gorunumuYenile();
-        }
-        if (sagSepetPaneli != null) {
-            sagSepetPaneli.gorunumuYenile();
-        }
-    }
-
-    public void sepetSayisiniGuncelle(int toplamAdet) {
-        if (btnSepetOdak != null) {
-            btnSepetOdak.setText(toplamAdet > 0 ? "Sepetim (" + toplamAdet + ")" : "Sepetim");
-        }
-    }
-
-    private void varsayilanUrunleriYukleEgerBosSa() {
-        Urun[] mevcutlar = katalogUrunleriniGetir();
-        if (mevcutlar.length > 0) {
-            return;
-        }
-
-        sistemYoneticisi.urunEkle(new Urun(101, "Kablosuz Kulaklık", "Elektronik", 1250.0, 14));
-        sistemYoneticisi.urunEkle(new Urun(102, "Oversize Hoodie", "Moda", 890.0, 25));
-        sistemYoneticisi.urunEkle(new Urun(103, "Mekanik Klavye", "Elektronik", 1750.0, 8));
-        sistemYoneticisi.urunEkle(new Urun(104, "Termos Matara", "Yaşam", 540.0, 30));
-        sistemYoneticisi.urunEkle(new Urun(105, "Spor Sırt Çantası", "Aksesuar", 980.0, 12));
-        sistemYoneticisi.urunEkle(new Urun(106, "Kahve Makinesi", "Mutfak", 2150.0, 5));
-        sistemYoneticisi.urunEkle(new Urun(107, "Akıllı Saat", "Elektronik", 1920.0, 10));
-        sistemYoneticisi.urunEkle(new Urun(108, "Minimal Masa Lambası", "Yaşam", 670.0, 18));
-        sistemYoneticisi.urunEkle(new Urun(109, "Kablosuz Oyun Kolu", "Elektronik", 1480.0, 9));
-        sistemYoneticisi.urunEkle(new Urun(110, "Taşınabilir Hoparlör", "Elektronik", 1120.0, 16));
-        sistemYoneticisi.urunEkle(new Urun(111, "Polar Güneş Gözlüğü", "Aksesuar", 620.0, 22));
-        sistemYoneticisi.urunEkle(new Urun(112, "Çelik Su Isıtıcı", "Mutfak", 840.0, 11));
-        sistemYoneticisi.urunEkle(new Urun(113, "Power Bank", "Elektronik", 990.0, 36));
-    }
-
-    private Urun[] katalogUrunleriniGetir() {
-        BagliListe liste = sistemYoneticisi.getUrunListesi();
-        if (liste == null) {
-            return new Urun[0];
-        }
-
-        Urun[] gecici = new Urun[256];
-        int adet = 0;
-        for (int id = 100; id < 1000 && adet < gecici.length; id++) {
-            Urun u = sistemYoneticisi.urunAra(id);
-            if (u != null) {
-                gecici[adet++] = u;
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                yerlesimiGuncelle();
             }
-        }
 
-        Urun[] sonuc = new Urun[adet];
-        System.arraycopy(gecici, 0, sonuc, 0, adet);
-        return sonuc;
-    }
-
-    private void miktarDizileriniSenkronizeEt(Urun[] urunler) {
-        int[] yeniIdler = new int[urunler.length];
-        int[] yeniMiktarlar = new int[urunler.length];
-
-        for (int i = 0; i < urunler.length; i++) {
-            int id = urunler[i].getId();
-            int onceki = seciliMiktarDegeriniBul(id);
-            int maxStok = Math.max(1, urunler[i].getStok());
-            yeniIdler[i] = id;
-            yeniMiktarlar[i] = Math.min(Math.max(1, onceki), maxStok);
-        }
-
-        this.urunIdleri = yeniIdler;
-        this.seciliMiktarlar = yeniMiktarlar;
-    }
-
-    private int seciliMiktarDegeriniBul(int urunId) {
-        for (int i = 0; i < urunIdleri.length && i < seciliMiktarlar.length; i++) {
-            if (urunIdleri[i] == urunId) {
-                return seciliMiktarlar[i];
+            @Override
+            public void componentMoved(java.awt.event.ComponentEvent e) {
+                yerlesimiGuncelle();
             }
-        }
-        return 1;
-    }
+        });
 
-    private void seciliMiktarDegeriniKaydet(int urunId, int yeniMiktar) {
-        for (int i = 0; i < urunIdleri.length && i < seciliMiktarlar.length; i++) {
-            if (urunIdleri[i] == urunId) {
-                seciliMiktarlar[i] = yeniMiktar;
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                uygulamayiKapat();
+            }
+        });
+
+        // profil menusunun disina tiklaninca menuyu kapatan dinleyici
+        disTiklamaDinleyici = event -> {
+            if (!(event instanceof MouseEvent) || !profilMenuKarti.isVisible()) {
                 return;
             }
+            MouseEvent me = (MouseEvent) event;
+            if (me.getID() == MouseEvent.MOUSE_PRESSED) {
+                Component tiklanan = me.getComponent();
+                if (tiklanan == null) {
+                    return;
+                }
+                boolean menuIci = SwingUtilities.isDescendingFrom(tiklanan, profilMenuKarti);
+                boolean kaynakIci = profilKaynakBilesen != null
+                        && SwingUtilities.isDescendingFrom(tiklanan, profilKaynakBilesen);
+                if (!menuIci && !kaynakIci) {
+                    profilMenusunuKapat();
+                }
+            }
+        };
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(
+                disTiklamaDinleyici, java.awt.AWTEvent.MOUSE_EVENT_MASK);
+
+        baslangicUrunFotolariniHazirla();
+        kategorileriDoldur();
+        tabloyuDoldur();
+        butceEtiketiniYenile();
+        sepetButonunuYenile();
+        validate();
+        yerlesimiGuncelle();
+    }
+
+    // urun gorseli yoksa kodla otomatik png cizip urunler klasorune kaydediyorum
+    private void baslangicUrunFotolariniHazirla() {
+        File klasor = new File("urunler");
+        if (!klasor.exists()) {
+            klasor.mkdirs();
+        }
+        if (sistem == null || sistem.getUrunListesi() == null) {
+            return;
+        }
+        BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
+        while (gecici != null) {
+            Urun u = gecici.veri;
+            if (u != null && u.getId() <= 104) {
+                File pngDosya = new File(klasor, u.getId() + ".png");
+                File jpgDosya = new File(klasor, u.getId() + ".jpg");
+                if (!pngDosya.exists() && !jpgDosya.exists()) {
+                    BufferedImage foto = urunFotografiOlustur(u);
+                    try {
+                        ImageIO.write(foto, "png", pngDosya);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            gecici = gecici.sonraki;
         }
     }
 
-    private void ekraniKur() {
-        JPanel zemin = new JPanel(new BorderLayout(14, 14)) {
+    private BufferedImage urunFotografiOlustur(Urun u) {
+        int w = 320;
+        int h = 220;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = img.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        String ad = u.getAd() == null ? "" : u.getAd().toLowerCase();
+        Color bg1;
+        Color bg2;
+        if (ad.contains("klavye") && ad.contains("bilek")) {
+            bg1 = new Color(36, 42, 58);
+            bg2 = new Color(66, 54, 92);
+        } else if (ad.contains("klavye")) {
+            bg1 = new Color(28, 32, 46);
+            bg2 = new Color(54, 62, 88);
+        } else if (ad.contains("mouse")) {
+            bg1 = new Color(34, 38, 52);
+            bg2 = new Color(76, 62, 108);
+        } else {
+            bg1 = new Color(42, 34, 58);
+            bg2 = new Color(86, 56, 78);
+        }
+
+        g2.setPaint(new GradientPaint(0, 0, bg1, w, h, bg2));
+        g2.fillRect(0, 0, w, h);
+
+        g2.setColor(new Color(255, 255, 255, 18));
+        g2.fillOval(w - 95, -35, 140, 140);
+        g2.fillOval(-35, h - 85, 130, 130);
+
+        int cx = w / 2;
+        int cy = h / 2 - 6;
+
+        if (ad.contains("klavye") && ad.contains("bilek")) {
+            g2.setColor(new Color(22, 25, 36));
+            g2.fill(new RoundRectangle2D.Float(cx - 88, cy - 28, 176, 44, 10, 10));
+            g2.setColor(new Color(238, 242, 250));
+            for (int r = 0; r < 2; r++) {
+                for (int c = 0; c < 10; c++) {
+                    g2.fill(new RoundRectangle2D.Float(cx - 78 + c * 16, cy - 20 + r * 15, 12, 11, 3, 3));
+                }
+            }
+            g2.setPaint(new GradientPaint(cx - 88, cy + 20, new Color(244, 143, 128), cx + 88, cy + 44, new Color(188, 112, 142)));
+            g2.fill(new RoundRectangle2D.Float(cx - 88, cy + 20, 176, 22, 10, 10));
+        } else if (ad.contains("klavye")) {
+            g2.setColor(new Color(20, 23, 33));
+            g2.fill(new RoundRectangle2D.Float(cx - 92, cy - 32, 184, 64, 12, 12));
+            Color[] tusRenkleri = {
+                    new Color(244, 143, 128), new Color(168, 182, 240), new Color(248, 250, 252)
+            };
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 11; c++) {
+                    Color kr = (r == 0 && c == 0) ? tusRenkleri[0]
+                            : ((r == 1 && c == 10) ? tusRenkleri[1] : tusRenkleri[2]);
+                    g2.setColor(kr);
+                    g2.fill(new RoundRectangle2D.Float(cx - 81 + c * 15, cy - 23 + r * 16, 11, 11, 3, 3));
+                }
+            }
+        } else if (ad.contains("mouse")) {
+            g2.setColor(new Color(18, 20, 30));
+            g2.fill(new RoundRectangle2D.Float(cx - 38, cy - 54, 76, 108, 38, 38));
+            g2.setStroke(new BasicStroke(2.5f));
+            g2.setColor(new Color(110, 122, 168));
+            g2.drawLine(cx, cy - 52, cx, cy - 6);
+            g2.drawLine(cx - 36, cy - 6, cx + 36, cy - 6);
+            g2.setColor(new Color(244, 143, 128));
+            g2.fill(new RoundRectangle2D.Float(cx - 5, cy - 38, 10, 24, 5, 5));
+        } else {
+            g2.setStroke(new BasicStroke(11f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setColor(new Color(235, 238, 248));
+            g2.drawArc(cx - 50, cy - 54, 100, 82, 0, 180);
+            g2.setColor(new Color(244, 143, 128));
+            g2.fill(new RoundRectangle2D.Float(cx - 64, cy - 16, 24, 52, 12, 12));
+            g2.fill(new RoundRectangle2D.Float(cx + 40, cy - 16, 24, 52, 12, 12));
+            g2.setColor(new Color(32, 36, 50));
+            g2.fill(new RoundRectangle2D.Float(cx - 56, cy - 8, 8, 36, 4, 4));
+            g2.fill(new RoundRectangle2D.Float(cx + 48, cy - 8, 8, 36, 4, 4));
+        }
+
+        g2.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        g2.setColor(new Color(255, 255, 255, 220));
+        String etiket = u.getAd() == null ? "" : u.getAd();
+        int metinW = g2.getFontMetrics().stringWidth(etiket);
+        g2.drawString(etiket, Math.max(12, (w - metinW) / 2), h - 14);
+
+        g2.dispose();
+        return img;
+    }
+
+    private boolean saticiMi() {
+        return kullanici != null && "ADMIN".equalsIgnoreCase(kullanici.getRol());
+    }
+
+    @Override
+    public void setVisible(boolean b) {
+        super.setVisible(b);
+        if (b) {
+            SwingUtilities.invokeLater(() -> {
+                validate();
+                yerlesimiGuncelle();
+            });
+        }
+    }
+
+    // harici ikon dosyasi yerine graphics2d ile vektorel simgeler cizdim
+    private Icon simgeOlustur(final SimgeTuru tur, final Color renk) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(renk);
+                g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+                switch (tur) {
+                    case ANA_SAYFA:
+                        int[] px = {x + 2, x + 8, x + 14};
+                        int[] py = {y + 8, y + 2, y + 8};
+                        g2.drawPolyline(px, py, 3);
+                        g2.drawRoundRect(x + 4, y + 7, 8, 7, 2, 2);
+                        break;
+                    case BUTCE:
+                        g2.drawRoundRect(x + 2, y + 4, 12, 9, 2, 2);
+                        g2.drawLine(x + 2, y + 7, x + 14, y + 7);
+                        g2.fillOval(x + 10, y + 9, 2, 2);
+                        break;
+                    case SEPET:
+                        g2.drawArc(x + 5, y + 2, 6, 5, 0, 180);
+                        g2.drawRoundRect(x + 3, y + 5, 10, 9, 2, 2);
+                        break;
+                    case KART_TABLO:
+                    case KAT_TUMU:
+                        g2.drawRoundRect(x + 2, y + 3, 5, 4, 1, 1);
+                        g2.drawRoundRect(x + 9, y + 3, 5, 4, 1, 1);
+                        g2.drawRoundRect(x + 2, y + 9, 5, 4, 1, 1);
+                        g2.drawRoundRect(x + 9, y + 9, 5, 4, 1, 1);
+                        break;
+                    case URUN_EKLE:
+                        g2.drawLine(x + 8, y + 3, x + 8, y + 13);
+                        g2.drawLine(x + 3, y + 8, x + 13, y + 8);
+                        break;
+                    case KAT_ELEKTRONIK:
+                        g2.drawRoundRect(x + 3, y + 3, 10, 7, 2, 2);
+                        g2.drawLine(x + 1, y + 12, x + 15, y + 12);
+                        break;
+                    case KAT_AKSESUAR:
+                        g2.drawArc(x + 3, y + 3, 10, 10, 0, 180);
+                        g2.drawRoundRect(x + 2, y + 8, 3, 5, 2, 2);
+                        g2.drawRoundRect(x + 11, y + 8, 3, 5, 2, 2);
+                        break;
+                    case KAT_KITAP:
+                        g2.drawRoundRect(x + 2, y + 3, 6, 10, 1, 1);
+                        g2.drawRoundRect(x + 8, y + 3, 6, 10, 1, 1);
+                        break;
+                    case KAT_GIYIM:
+                        g2.drawPolygon(
+                                new int[]{x + 5, x + 11, x + 14, x + 12, x + 11, x + 5, x + 4, x + 2},
+                                new int[]{y + 3, y + 3, y + 6, y + 8, y + 7, y + 7, y + 8, y + 6},
+                                8
+                        );
+                        g2.drawRect(x + 5, y + 7, 6, 6);
+                        break;
+                    case KAT_GENEL:
+                        g2.drawPolygon(
+                                new int[]{x + 8, x + 10, x + 14, x + 11, x + 12, x + 8, x + 4, x + 5, x + 2, x + 6},
+                                new int[]{y + 2, y + 6, y + 6, y + 9, y + 13, y + 11, y + 13, y + 9, y + 6, y + 6},
+                                10
+                        );
+                        break;
+                    case SIRALA:
+                        g2.drawLine(x + 5, y + 3, x + 5, y + 13);
+                        g2.drawLine(x + 3, y + 5, x + 5, y + 3);
+                        g2.drawLine(x + 7, y + 5, x + 5, y + 3);
+                        g2.drawLine(x + 11, y + 3, x + 11, y + 13);
+                        g2.drawLine(x + 9, y + 11, x + 11, y + 13);
+                        g2.drawLine(x + 13, y + 11, x + 11, y + 13);
+                        break;
+                    case ARA:
+                        g2.drawOval(x + 3, y + 3, 8, 8);
+                        g2.drawLine(x + 10, y + 10, x + 14, y + 14);
+                        break;
+                }
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() {
+                return 16;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return 16;
+            }
+        };
+    }
+
+    private SimgeTuru kategoriSimgesiSec(String kategori) {
+        if (kategori == null || kategori.equalsIgnoreCase(TUMU)) {
+            return SimgeTuru.KAT_TUMU;
+        }
+        String k = kategori.toLowerCase();
+        if (k.contains("elektronik") || k.contains("bilgisayar") || k.contains("teknoloji")) {
+            return SimgeTuru.KAT_ELEKTRONIK;
+        }
+        if (k.contains("aksesuar") || k.contains("kulak")) {
+            return SimgeTuru.KAT_AKSESUAR;
+        }
+        if (k.contains("kitap") || k.contains("kırtasiye") || k.contains("kirtasiye") || k.contains("ders")) {
+            return SimgeTuru.KAT_KITAP;
+        }
+        if (k.contains("giyim") || k.contains("yaşam") || k.contains("yasam")) {
+            return SimgeTuru.KAT_GIYIM;
+        }
+        return SimgeTuru.KAT_GENEL;
+    }
+
+    private JButton yuvarlakChipButon(final String yazi, final SimgeTuru simge, final boolean secili) {
+        final JButton b = new JButton(yazi) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+                int arc = h;
+
+                g2.setColor(new Color(45, 50, 70, 18));
+                g2.fill(new RoundRectangle2D.Float(1, 2, w - 2, h - 2, arc, arc));
+
+                if (secili) {
+                    GradientPaint gp = new GradientPaint(0, 0, Tema.VURGU_MERCAN, w, h, new Color(247, 168, 152));
+                    g2.setPaint(gp);
+                } else {
+                    g2.setColor(getModel().isRollover()
+                            ? new Color(255, 240, 236, 245)
+                            : new Color(252, 249, 248, 228));
+                }
+                g2.fill(new RoundRectangle2D.Float(0, 0, w - 1, h - 2, arc, arc));
+
+                g2.setStroke(new BasicStroke(1.1f));
+                g2.setColor(secili ? Tema.VURGU_MERCAN : new Color(224, 218, 236));
+                g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, w - 2f, h - 3f, arc, arc));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+
+        Color icerikRengi = secili ? Color.WHITE : new Color(56, 60, 74);
+        b.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        b.setForeground(icerikRengi);
+        b.setIcon(simgeOlustur(simge, secili ? Color.WHITE : new Color(110, 102, 134)));
+        b.setIconTextGap(6);
+        b.setContentAreaFilled(false);
+        b.setFocusPainted(false);
+        b.setBorderPainted(false);
+        b.setMargin(new Insets(0, 0, 0, 0));
+        b.setBorder(BorderFactory.createEmptyBorder(7, 13, 7, 15));
+        b.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        return b;
+    }
+
+    private void yerlesimiGuncelle() {
+        int w = katmanliKok.getWidth();
+        int h = katmanliKok.getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        anaIcerikPaneli.setBounds(0, 0, w, h);
+        anaIcerikPaneli.revalidate();
+
+        int toastW = Math.min(420, w - 60);
+        int toastH = 44;
+        int toastX = (w - toastW) / 2;
+        int toastY = h - toastH - 22;
+        toastPaneli.setBounds(toastX, toastY, toastW, toastH);
+
+        if (profilMenuKarti != null && profilMenuKarti.isVisible() && profilKaynakBilesen != null) {
+            profilMenusuKonumla();
+        }
+    }
+
+    private void toastPaneliniOlustur() {
+        toastPaneli = new JPanel(new BorderLayout()) {
+            {
+                setOpaque(false);
+                setVisible(false);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+
+                g2.setColor(new Color(25, 28, 36, 45));
+                g2.fill(new RoundRectangle2D.Float(2, 4, w - 4, h - 4, 22, 22));
+
+                g2.setColor(new Color(34, 38, 48, 238));
+                g2.fill(new RoundRectangle2D.Float(0, 0, w - 2, h - 2, 22, 22));
+
+                g2.setStroke(new BasicStroke(1.2f));
+                g2.setColor(new Color(244, 143, 128, 190));
+                g2.draw(new RoundRectangle2D.Float(0.6f, 0.6f, w - 3.2f, h - 3.2f, 22, 22));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        toastPaneli.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
+
+        lblToastMesaj = new JLabel("", SwingConstants.CENTER);
+        lblToastMesaj.setFont(Tema.KALIN);
+        lblToastMesaj.setForeground(Color.WHITE);
+        toastPaneli.add(lblToastMesaj, BorderLayout.CENTER);
+
+        toastZamanlayici = new Timer(2200, e -> toastPaneli.setVisible(false));
+        toastZamanlayici.setRepeats(false);
+    }
+
+    private void geciciMesajGoster(String mesaj) {
+        lblToastMesaj.setText(mesaj);
+        yerlesimiGuncelle();
+        toastPaneli.setVisible(true);
+        toastPaneli.repaint();
+        toastZamanlayici.restart();
+    }
+
+    // sag ustteki profil menusu ad sifre telefon ve cikis islemleri buradan aciliyor
+    private JPanel profilKapsuluOlustur() {
+        final Image hariciAvatar = hariciResimYukle(
+                "urunler" + File.separator + "avatar.png",
+                "urunler" + File.separator + "avatar.jpg"
+        );
+
+        final JPanel kapsul = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0)) {
+            {
+                setOpaque(false);
+                setCursor(new Cursor(Cursor.HAND_CURSOR));
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+                int arc = h;
+
+                g2.setColor(new Color(45, 50, 70, 16));
+                g2.fill(new RoundRectangle2D.Float(1, 2, w - 2, h - 2, arc, arc));
+
+                g2.setColor(new Color(255, 255, 255, 232));
+                g2.fill(new RoundRectangle2D.Float(0, 0, w - 1, h - 2, arc, arc));
+
+                g2.setStroke(new BasicStroke(1.1f));
+                g2.setColor(new Color(220, 214, 234));
+                g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, w - 2f, h - 3f, arc, arc));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        kapsul.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 14));
+
+        JPanel avatarDaire = new JPanel() {
+            {
+                setOpaque(false);
+                setPreferredSize(new Dimension(28, 28));
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int d = Math.min(getWidth(), getHeight());
+                g2.setClip(new Ellipse2D.Float(0, 0, d, d));
 
-                GradientPaint gp = new GradientPaint(0, 0, ARKA_UST, getWidth(), getHeight(), ARKA_ALT);
-                g2.setPaint(gp);
-                g2.fillRect(0, 0, getWidth(), getHeight());
-
-                g2.setColor(new Color(255, 255, 255, 9));
-                int adim = 36;
-                for (int x = 0; x < getWidth(); x += adim) {
-                    g2.drawLine(x, 0, x, getHeight());
+                if (hariciAvatar != null) {
+                    orantiIleCiz(g2, hariciAvatar, 0, 0, d, d, this);
+                } else {
+                    g2.setPaint(new GradientPaint(0, 0, new Color(118, 102, 168), d, d, new Color(244, 143, 128)));
+                    g2.fillOval(0, 0, d, d);
+                    g2.setColor(Color.WHITE);
+                    g2.fillOval(d / 2 - 4, 5, 8, 8);
+                    g2.fillArc(4, 15, d - 8, 14, 0, 180);
                 }
-                for (int y = 0; y < getHeight(); y += adim) {
-                    g2.drawLine(0, y, getWidth(), y);
-                }
-
                 g2.dispose();
             }
         };
-        zemin.setBorder(new EmptyBorder(14, 18, 14, 18));
-        zemin.add(ustBarOlustur(), BorderLayout.NORTH);
 
-        JPanel ucSutun = new JPanel(new BorderLayout(14, 0));
-        ucSutun.setOpaque(false);
-        ucSutun.add(solMenuOlustur(), BorderLayout.WEST);
+        String etiketAd = saticiMi() ? gorunenKullaniciAdi + " (Satıcı)" : gorunenKullaniciAdi;
+        lblProfilAd = new JLabel(etiketAd);
+        lblProfilAd.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        lblProfilAd.setForeground(Tema.YAZI);
 
-        ortaSepetPaneli = new SepetPaneli(this, SepetPaneli.Tip.ORTA_DETAY);
-        sagSepetPaneli = new SepetPaneli(this, SepetPaneli.Tip.SAG_OZET);
-        ortaSepetPaneli.setEsPanel(sagSepetPaneli);
-        sagSepetPaneli.setEsPanel(ortaSepetPaneli);
-        sagSepetPaneli.setPreferredSize(new Dimension(345, 0));
+        kapsul.add(avatarDaire);
+        kapsul.add(lblProfilAd);
 
-        butceEkrani = new ButceEkrani(this);
-
-        ortaKartDuzeni = new CardLayout();
-        ortaKartKapsayici = new JPanel(ortaKartDuzeni);
-        ortaKartKapsayici.setOpaque(false);
-        ortaKartKapsayici.add(ortaKatalogPaneliOlustur(), "KATALOG");
-        ortaKartKapsayici.add(ortaSepetPaneli, "SEPET_EKRANI");
-        ortaKartKapsayici.add(butceEkrani, "BUTCE_EKRANI");
-
-        ucSutun.add(ortaKartKapsayici, BorderLayout.CENTER);
-        ucSutun.add(sagSepetPaneli, BorderLayout.EAST);
-
-        zemin.add(ucSutun, BorderLayout.CENTER);
-        setContentPane(zemin);
+        kapsul.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (profilMenuKarti.isVisible()) {
+                    profilMenusunuKapat();
+                } else {
+                    profilMenusunuAc(kapsul);
+                }
+            }
+        });
+        return kapsul;
     }
 
-    // Katalog, Sepetim ve Kartım / Bütçe ekranları arasında geçiş yapıp aktif menü butonunu vurgular
-    void ortaModDegistir(String mod) {
-        ortaKartDuzeni.show(ortaKartKapsayici, mod);
-        boolean katalogAktif = "KATALOG".equals(mod);
-        boolean sepetAktif = "SEPET_EKRANI".equals(mod);
-        boolean butceAktif = "BUTCE_EKRANI".equals(mod);
+    private void profilMenuKartiniOlustur() {
+        profilMenuKarti = new JPanel() {
+            {
+                setOpaque(false);
+                setVisible(false);
+                setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+                setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+            }
 
-        btnKatalog.setBackground(katalogAktif ? LIME_DOLGU : KUTU_KOYU);
-        btnKatalog.setForeground(katalogAktif ? LIME_PARLAK : METIN_GRI);
-        btnKatalog.putClientProperty("aktifKenar", katalogAktif ? LIME_PARLAK : CAM_KENAR);
-
-        btnSepetOdak.setBackground(sepetAktif ? LIME_DOLGU : KUTU_KOYU);
-        btnSepetOdak.setForeground(sepetAktif ? LIME_PARLAK : METIN_GRI);
-        btnSepetOdak.putClientProperty("aktifKenar", sepetAktif ? LIME_PARLAK : CAM_KENAR);
-
-        btnButceKart.setBackground(butceAktif ? LIME_DOLGU : KUTU_KOYU);
-        btnButceKart.setForeground(butceAktif ? LIME_PARLAK : METIN_GRI);
-        btnButceKart.putClientProperty("aktifKenar", butceAktif ? LIME_PARLAK : CAM_KENAR);
-
-        if (butceEkrani != null) {
-            butceEkrani.gorunumuGuncelle();
-        }
-        if (ortaSepetPaneli != null) {
-            ortaSepetPaneli.gorunumuYenile();
-        }
-        if (sagSepetPaneli != null) {
-            sagSepetPaneli.gorunumuYenile();
-        }
-        repaint();
-    }
-
-    private JPanel ustBarOlustur() {
-        JPanel bar = camKart(new BorderLayout(14, 0), 20, new EmptyBorder(10, 18, 10, 18));
-
-        JPanel sol = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        sol.setOpaque(false);
-
-        JLabel logo = new JLabel("🛍");
-        logo.setFont(new Font("Dialog", Font.PLAIN, 22));
-
-        JLabel marka = new JLabel("NovaSepet");
-        marka.setFont(new Font("Dialog", Font.BOLD, 20));
-        marka.setForeground(LIME_PARLAK);
-
-        JLabel dalRozeti = new JLabel("fatih dalı");
-        dalRozeti.setFont(new Font("Dialog", Font.BOLD, 11));
-        dalRozeti.setForeground(KUTU_KOYU);
-        dalRozeti.setOpaque(true);
-        dalRozeti.setBackground(LIME_PARLAK);
-        dalRozeti.setBorder(new EmptyBorder(3, 9, 3, 9));
-
-        sol.add(logo);
-        sol.add(marka);
-        sol.add(dalRozeti);
-
-        txtArama = new JTextField(18) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(KUTU_KOYU);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
-                g2.setColor(CAM_KENAR);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                int w = getWidth();
+                int h = getHeight();
+
+                g2.setColor(new Color(40, 45, 70, 24));
+                g2.fill(new RoundRectangle2D.Float(3, 5, w - 6, h - 6, 22, 22));
+
+                g2.setColor(new Color(252, 249, 255, 248));
+                g2.fill(new RoundRectangle2D.Float(1, 1, w - 4, h - 4, 22, 22));
+
+                g2.setStroke(new BasicStroke(1.2f));
+                g2.setColor(new Color(216, 208, 236));
+                g2.draw(new RoundRectangle2D.Float(1.5f, 1.5f, w - 5f, h - 5f, 22, 22));
                 g2.dispose();
                 super.paintComponent(g);
             }
         };
+    }
+
+    private void profilMenusuIceriginiDoldur() {
+        profilMenuKarti.removeAll();
+
+        profilMenuKarti.add(yuvarlakSecenekButonu("Ad Değiştir", Tema.YAZI, false, () -> {
+            profilMenusunuKapat();
+            adDegistir();
+        }));
+        profilMenuKarti.add(Box.createVerticalStrut(6));
+
+        profilMenuKarti.add(yuvarlakSecenekButonu("Şifre Değiştir", Tema.YAZI, false, () -> {
+            profilMenusunuKapat();
+            sifreDegistir();
+        }));
+        profilMenuKarti.add(Box.createVerticalStrut(6));
+
+        String telEtiket = telefonNo.isEmpty() ? "Telefon No Kaydet" : "Telefon No (" + telefonNo + ")";
+        profilMenuKarti.add(yuvarlakSecenekButonu(telEtiket, Tema.YAZI, false, () -> {
+            profilMenusunuKapat();
+            telefonKaydet();
+        }));
+        profilMenuKarti.add(Box.createVerticalStrut(8));
+
+        profilMenuKarti.add(yuvarlakSecenekButonu("Çıkış Yap", Color.WHITE, true, () -> {
+            profilMenusunuKapat();
+            cikisYap();
+        }));
+
+        profilMenuKarti.revalidate();
+        profilMenuKarti.repaint();
+    }
+
+    private JButton yuvarlakSecenekButonu(final String yazi, final Color yaziRengi,
+                                          final boolean vurgu, final Runnable aksiyon) {
+        final JButton b = new JButton(yazi) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+                int arc = h;
+
+                if (vurgu) {
+                    Color c1 = getModel().isRollover() ? Tema.VURGU_MERCAN_KOYU : Tema.VURGU_MERCAN;
+                    Color c2 = getModel().isRollover() ? Tema.VURGU_MERCAN : new Color(247, 168, 152);
+                    g2.setPaint(new GradientPaint(0, 0, c1, w, h, c2));
+                } else {
+                    g2.setColor(getModel().isRollover()
+                            ? new Color(255, 228, 220, 240)
+                            : new Color(255, 255, 255, 225));
+                }
+                g2.fill(new RoundRectangle2D.Float(0, 0, w, h, arc, arc));
+
+                if (!vurgu) {
+                    g2.setStroke(new BasicStroke(1f));
+                    g2.setColor(new Color(220, 214, 234));
+                    g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, arc, arc));
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        b.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        b.setForeground(yaziRengi);
+        b.setHorizontalAlignment(SwingConstants.CENTER);
+        b.setMargin(new Insets(8, 16, 8, 16));
+        b.setContentAreaFilled(false);
+        b.setFocusPainted(false);
+        b.setBorderPainted(false);
+        b.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        b.setAlignmentX(Component.CENTER_ALIGNMENT);
+        b.setMaximumSize(new Dimension(220, 36));
+        b.addActionListener(e -> aksiyon.run());
+        return b;
+    }
+
+    private void profilMenusunuAc(Component kaynak) {
+        this.profilKaynakBilesen = kaynak;
+        profilMenusuIceriginiDoldur();
+        Dimension tercih = profilMenuKarti.getPreferredSize();
+        int genislik = Math.max(205, tercih.width + 16);
+        int yukseklik = tercih.height + 8;
+        profilMenuKarti.setSize(genislik, yukseklik);
+        profilMenusuKonumla();
+        profilMenuKarti.setVisible(true);
+        katmanliKok.moveToFront(profilMenuKarti);
+    }
+
+    private void profilMenusuKonumla() {
+        if (profilKaynakBilesen == null || !profilKaynakBilesen.isShowing()) {
+            return;
+        }
+        Point nokta = SwingUtilities.convertPoint(
+                profilKaynakBilesen,
+                0,
+                profilKaynakBilesen.getHeight() + 4,
+                katmanliKok
+        );
+        int w = profilMenuKarti.getWidth();
+        int h = profilMenuKarti.getHeight();
+        int x = nokta.x + profilKaynakBilesen.getWidth() - w;
+        x = Math.max(12, Math.min(x, katmanliKok.getWidth() - w - 12));
+        int y = Math.max(12, Math.min(nokta.y, katmanliKok.getHeight() - h - 12));
+        profilMenuKarti.setBounds(x, y, w, h);
+    }
+
+    private void profilMenusunuKapat() {
+        if (profilMenuKarti != null) {
+            profilMenuKarti.setVisible(false);
+        }
+    }
+
+    private void adDegistir() {
+        String yeniAd = Tema.girisIste(this, "Ad Değiştir",
+                "Yeni kullanıcı/profil adını girin:", gorunenKullaniciAdi);
+        if (yeniAd == null) {
+            return;
+        }
+        String temiz = yeniAd.trim();
+        if (temiz.isEmpty() || temiz.contains(";")) {
+            Tema.mesajGoster(this, "Uyarı", "Geçerli bir ad girin (noktalı virgül kullanılamaz).", true);
+            return;
+        }
+        gorunenKullaniciAdi = temiz;
+        lblProfilAd.setText(saticiMi() ? gorunenKullaniciAdi + " (Satıcı)" : gorunenKullaniciAdi);
+        geciciMesajGoster("Ad güncellendi: " + gorunenKullaniciAdi);
+    }
+
+    private void sifreDegistir() {
+        String yeniSifre = Tema.girisIste(this, "Şifre Değiştir",
+                "Yeni şifrenizi girin:", "");
+        if (yeniSifre == null) {
+            return;
+        }
+        if (yeniSifre.trim().isEmpty() || yeniSifre.contains(";")) {
+            Tema.mesajGoster(this, "Uyarı", "Şifre boş veya ';' karakteri içeremez.", true);
+            return;
+        }
+        kullanici.setSifre(yeniSifre.trim());
+        sistem.getDosyaYoneticisi().kullaniciGuncelle(kullanici);
+        geciciMesajGoster("Şifre güncellendi");
+    }
+
+    private void telefonKaydet() {
+        String giris = Tema.girisIste(this, "Telefon No Kaydı",
+                "Telefon numaranızı girin (örn. 05XX XXX XX XX):", telefonNo);
+        if (giris == null) {
+            return;
+        }
+        String temiz = giris.trim();
+        if (temiz.isEmpty() || temiz.contains(";")) {
+            Tema.mesajGoster(this, "Uyarı", "Geçerli bir telefon numarası girin.", true);
+            return;
+        }
+        telefonNo = temiz;
+        geciciMesajGoster("Telefon numarası kaydedildi: " + telefonNo);
+    }
+
+    // ust menu cubugu admin girisinde urun ekle ve yonetici paneli butonlarini da gosteriyor
+    private JPanel ustMenuBarOlustur() {
+        JPanel bar = Tema.buzluKartPaneli(24);
+        bar.setLayout(new BorderLayout(14, 0));
+        bar.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
+
+        JPanel solGrup = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        solGrup.setOpaque(false);
+
+        JPanel markaPanel = new JPanel();
+        markaPanel.setOpaque(false);
+        markaPanel.setLayout(new BoxLayout(markaPanel, BoxLayout.Y_AXIS));
+
+        JLabel lblMarka = new JLabel("NovaSepet");
+        lblMarka.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        lblMarka.setForeground(new Color(78, 64, 122));
+
+        JLabel lblDers = new JLabel("İnönü Üniversitesi • Veri Yapıları");
+        lblDers.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+        lblDers.setForeground(Tema.YAZI_SOLUK);
+
+        markaPanel.add(lblMarka);
+        markaPanel.add(lblDers);
+
+        JPanel menuKutusu = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        menuKutusu.setOpaque(true);
+        menuKutusu.setBackground(new Color(255, 255, 255, 175));
+        menuKutusu.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(225, 218, 238), 1, true),
+                BorderFactory.createEmptyBorder(2, 6, 2, 6)));
+
+        JButton btnAnaSayfa = Tema.ikincilButon("Ana Sayfa");
+        btnAnaSayfa.setIcon(simgeOlustur(SimgeTuru.ANA_SAYFA, Tema.YAZI));
+        btnAnaSayfa.setIconTextGap(6);
+
+        JButton btnButce = Tema.ikincilButon("Bütçe");
+        btnButce.setIcon(simgeOlustur(SimgeTuru.BUTCE, Tema.YAZI));
+        btnButce.setIconTextGap(6);
+
+        btnSepet = Tema.ikincilButon("Sepet (0)");
+        btnSepet.setIcon(simgeOlustur(SimgeTuru.SEPET, Tema.YAZI));
+        btnSepet.setIconTextGap(6);
+
+        JButton btnGorunum = Tema.ikincilButon("Kart / Tablo");
+        btnGorunum.setIcon(simgeOlustur(SimgeTuru.KART_TABLO, Tema.YAZI));
+        btnGorunum.setIconTextGap(6);
+
+        btnAnaSayfa.addActionListener(e -> {
+            filtreleriSifirla();
+            tabloyuDoldur();
+        });
+        btnButce.addActionListener(e -> butceEkraniniAc());
+        btnSepet.addActionListener(e -> sepetiAc());
+        btnGorunum.addActionListener(e -> gorunumDegistir());
+
+        menuKutusu.add(btnAnaSayfa);
+        menuKutusu.add(btnButce);
+        menuKutusu.add(btnSepet);
+        menuKutusu.add(btnGorunum);
+
+        if (saticiMi()) {
+            JButton btnUrunEkle = yuvarlakChipButon("Ürün Ekle", SimgeTuru.URUN_EKLE, true);
+            btnUrunEkle.addActionListener(e -> urunYonetimEkraniniAc());
+            menuKutusu.add(btnUrunEkle);
+
+            JButton btnYonetici = yuvarlakChipButon("Yönetici Paneli", SimgeTuru.KART_TABLO, true);
+            btnYonetici.addActionListener(e -> yoneticiPaneliniAc());
+            menuKutusu.add(btnYonetici);
+        }
+
+        solGrup.add(markaPanel);
+        solGrup.add(menuKutusu);
+
+        JPanel ortaArama = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        ortaArama.setOpaque(false);
+
+        JPanel aramaCubugu = new JPanel(new BorderLayout(6, 0)) {
+            {
+                setOpaque(false);
+                setPreferredSize(new Dimension(230, 36));
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(255, 255, 255, 225));
+                g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 18, 18));
+                g2.setColor(new Color(216, 210, 232));
+                g2.setStroke(new BasicStroke(1f));
+                g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1f, getHeight() - 1f, 18, 18));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        aramaCubugu.setBorder(BorderFactory.createEmptyBorder(2, 12, 2, 8));
+
+        JLabel lblBuyutec = new JLabel(simgeOlustur(SimgeTuru.ARA, Tema.YAZI_SOLUK));
+
+        txtArama = new JTextField();
+        txtArama.setFont(Tema.NORMAL);
+        txtArama.setForeground(Tema.YAZI);
         txtArama.setOpaque(false);
-        txtArama.setFont(YAZI);
-        txtArama.setForeground(METIN_BEYAZ);
-        txtArama.setCaretColor(LIME_PARLAK);
-        txtArama.setPreferredSize(new Dimension(220, 34));
-        txtArama.setBorder(new EmptyBorder(4, 12, 4, 12));
-        txtArama.addActionListener(e -> {
-            ortaModDegistir("KATALOG");
-            katalogKartlariniYenile();
-        });
+        txtArama.setBorder(null);
+        txtArama.setToolTipText("Ürün adı veya ID ara...");
+        txtArama.addActionListener(e -> tabloyuDoldur());
 
-        // Üst araç çubuğunda İsme Göre Sırala (A-Z) kontrolü
-        JButton btnIsmeGoreSirala = camButon("İsme Göre Sırala (A-Z)", 12, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, LIME_PARLAK, CAM_KENAR);
-        btnIsmeGoreSirala.setPreferredSize(new Dimension(156, 34));
-        btnIsmeGoreSirala.addActionListener(e -> {
-            aktifSiralama = 2;
-            ortaModDegistir("KATALOG");
-            katalogKartlariniYenile();
-        });
+        JButton btnAraIkon = new JButton("Ara");
+        btnAraIkon.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        btnAraIkon.setForeground(new Color(88, 72, 130));
+        btnAraIkon.setContentAreaFilled(false);
+        btnAraIkon.setFocusPainted(false);
+        btnAraIkon.setBorderPainted(false);
+        btnAraIkon.setMargin(new Insets(0, 0, 0, 0));
+        btnAraIkon.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnAraIkon.addActionListener(e -> tabloyuDoldur());
 
-        JPanel orta = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
-        orta.setOpaque(false);
-        orta.add(txtArama);
-        orta.add(btnIsmeGoreSirala);
+        aramaCubugu.add(lblBuyutec, BorderLayout.WEST);
+        aramaCubugu.add(txtArama, BorderLayout.CENTER);
+        aramaCubugu.add(btnAraIkon, BorderLayout.EAST);
+        ortaArama.add(aramaCubugu);
 
-        JPanel sag = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JPanel sag = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         sag.setOpaque(false);
+        sag.add(profilKapsuluOlustur());
 
-        JLabel kul = new JLabel(kullaniciAdi + "  (" + rol + ")");
-        kul.setFont(KALIN);
-        kul.setForeground(KUTU_KOYU);
-        kul.setOpaque(true);
-        kul.setBackground(LIME_PARLAK);
-        kul.setBorder(new EmptyBorder(6, 12, 6, 12));
-
-        JButton btnCikis = camButon("Girişe Dön", 14, KALIN, KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
-        btnCikis.setPreferredSize(new Dimension(112, 34));
-        btnCikis.addActionListener(e -> giriseDonOnayiAc());
-
-        sag.add(kul);
-        sag.add(btnCikis);
-
-        bar.add(sol, BorderLayout.WEST);
-        bar.add(orta, BorderLayout.CENTER);
+        bar.add(solGrup, BorderLayout.WEST);
+        bar.add(ortaArama, BorderLayout.CENTER);
         bar.add(sag, BorderLayout.EAST);
-        return bar;
+
+        JPanel sarici = new JPanel(new BorderLayout());
+        sarici.setOpaque(false);
+        sarici.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+        sarici.add(bar, BorderLayout.CENTER);
+        return sarici;
     }
 
-    private JPanel solMenuOlustur() {
-        JPanel menu = camKart(null, 24, new EmptyBorder(18, 14, 18, 14));
-        menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
-        menu.setPreferredSize(new Dimension(228, 0));
-
-        Font menuFont = new Font("Dialog", Font.BOLD, 15);
-        btnKatalog = camButon("Katalog", 16, menuFont, LIME_DOLGU, LIME_PARLAK, LIME_PARLAK);
-        btnKatalog.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnKatalog.setPreferredSize(new Dimension(198, 48));
-        btnKatalog.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-        btnKatalog.addActionListener(e -> ortaModDegistir("KATALOG"));
-
-        btnSepetOdak = camButon("Sepetim", 16, menuFont, KUTU_KOYU, METIN_GRI, CAM_KENAR);
-        btnSepetOdak.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnSepetOdak.setPreferredSize(new Dimension(198, 48));
-        btnSepetOdak.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-        btnSepetOdak.addActionListener(e -> ortaModDegistir("SEPET_EKRANI"));
-
-        // Bütçe ve sanal kart ekranına geçiş için sol menüdeki tek buton yeterli
-        btnButceKart = camButon("Kartım / Bütçe", 16, menuFont, KUTU_KOYU, METIN_GRI, CAM_KENAR);
-        btnButceKart.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnButceKart.setPreferredSize(new Dimension(198, 48));
-        btnButceKart.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-        btnButceKart.addActionListener(e -> ortaModDegistir("BUTCE_EKRANI"));
-
-        daireselButcePaneli = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-                int d = 88;
-                int x = (getWidth() - d) / 2;
-                int y = 6;
-
-                g2.setStroke(new BasicStroke(7.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g2.setColor(new Color(40, 48, 36, 180));
-                g2.drawOval(x, y, d, d);
-
-                double oran = Math.max(0.0, Math.min(1.0, butce / baslangicButce));
-                int aci = (int) Math.round(oran * 360.0);
-                g2.setColor(LIME_PARLAK);
-                g2.drawArc(x, y, d, d, 90, -aci);
-
-                g2.dispose();
-            }
-        };
-        daireselButcePaneli.setOpaque(false);
-        daireselButcePaneli.setLayout(new BoxLayout(daireselButcePaneli, BoxLayout.Y_AXIS));
-        daireselButcePaneli.setAlignmentX(Component.LEFT_ALIGNMENT);
-        daireselButcePaneli.setMaximumSize(new Dimension(Integer.MAX_VALUE, 128));
-        daireselButcePaneli.setBorder(new EmptyBorder(26, 6, 6, 6));
-
-        JLabel lblButceBaslik = new JLabel("Bütçe:", SwingConstants.CENTER);
-        lblButceBaslik.setFont(new Font("Dialog", Font.PLAIN, 12));
-        lblButceBaslik.setForeground(METIN_GRI);
-        lblButceBaslik.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        lblButceDeger = new JLabel(String.format("%.2f TL", butce), SwingConstants.CENTER);
-        lblButceDeger.setFont(new Font("Dialog", Font.BOLD, 15));
-        lblButceDeger.setForeground(METIN_BEYAZ);
-        lblButceDeger.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        daireselButcePaneli.add(lblButceBaslik);
-        daireselButcePaneli.add(Box.createVerticalStrut(2));
-        daireselButcePaneli.add(lblButceDeger);
-
-        menu.add(btnKatalog);
-        menu.add(Box.createVerticalStrut(10));
-        menu.add(btnSepetOdak);
-        menu.add(Box.createVerticalStrut(10));
-        menu.add(btnButceKart);
-        menu.add(Box.createVerticalGlue());
-        menu.add(daireselButcePaneli);
-        return menu;
-    }
-
-    private JPanel ortaKatalogPaneliOlustur() {
-        JPanel panel = camKart(new BorderLayout(0, 12), 24, new EmptyBorder(18, 18, 16, 18));
+    // cardlayout ile kart ve tablo gorunumu arasinda gecis yaptiriyorum
+    private JPanel ortaVitrinPaneliOlustur() {
+        JPanel merkez = new JPanel(new BorderLayout(0, 10));
+        merkez.setOpaque(false);
 
         JPanel ustBolum = new JPanel();
-        ustBolum.setLayout(new BoxLayout(ustBolum, BoxLayout.Y_AXIS));
         ustBolum.setOpaque(false);
+        ustBolum.setLayout(new BoxLayout(ustBolum, BoxLayout.Y_AXIS));
 
-        JPanel baslikSatiri = new JPanel(new BorderLayout(10, 0));
-        baslikSatiri.setOpaque(false);
+        ustBolum.add(kampanyaBanneriOlustur());
+        ustBolum.add(Box.createVerticalStrut(10));
+        ustBolum.add(kategoriVeSiralamaPaneliOlustur());
 
-        JLabel baslik = new JLabel("Ürün Kataloğu");
-        baslik.setFont(new Font("Dialog", Font.BOLD, 22));
-        baslik.setForeground(METIN_BEYAZ);
+        merkez.add(ustBolum, BorderLayout.NORTH);
 
-        JPanel siralamaPaneli = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        merkezKartDuzeni = new CardLayout();
+        merkezKartDegistirici = new JPanel(merkezKartDuzeni);
+        merkezKartDegistirici.setOpaque(false);
+
+        urunKartIzgarasi = new JPanel(new GridLayout(0, 4, 14, 14));
+        urunKartIzgarasi.setOpaque(false);
+        urunKartIzgarasi.setBorder(BorderFactory.createEmptyBorder(4, 2, 24, 2));
+
+        JPanel kartSarici = new JPanel(new BorderLayout());
+        kartSarici.setOpaque(false);
+        kartSarici.add(urunKartIzgarasi, BorderLayout.NORTH);
+
+        JScrollPane kartKaydirma = new JScrollPane(
+                kartSarici,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
+        );
+        kartKaydirma.setOpaque(false);
+        kartKaydirma.getViewport().setOpaque(false);
+        kartKaydirma.setBorder(null);
+        kartKaydirma.getVerticalScrollBar().setUnitIncrement(18);
+
+        merkezKartDegistirici.add(kartKaydirma, "KART");
+        merkezKartDegistirici.add(tabloPaneliniOlustur(), "TABLO");
+        merkezKartDuzeni.show(merkezKartDegistirici, "KART");
+
+        merkez.add(merkezKartDegistirici, BorderLayout.CENTER);
+        return merkez;
+    }
+
+    private JPanel kampanyaBanneriOlustur() {
+        final Image hariciBanner = hariciResimYukle(
+                "urunler" + File.separator + "banner.png",
+                "urunler" + File.separator + "banner.jpg"
+        );
+
+        JPanel banner = new JPanel(new BorderLayout()) {
+            {
+                setOpaque(false);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+
+                GradientPaint gp = new GradientPaint(0, 0, new Color(252, 234, 226), w, h, new Color(220, 234, 247));
+                g2.setPaint(gp);
+                g2.fill(new RoundRectangle2D.Float(0, 0, w, h, 22, 22));
+
+                if (hariciBanner != null) {
+                    int imgW = (int) (w * 0.42);
+                    orantiIleCiz(g2, hariciBanner, w - imgW, 0, imgW, h, this);
+                } else {
+                    kampusOgrencileriSahnesiniCiz(g2, (int) (w * 0.56), 0, (int) (w * 0.44), h);
+                }
+
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.65f));
+                g2.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.setColor(new Color(244, 143, 128));
+                g2.drawArc((int) (w * 0.44), -18, (int) (w * 0.36), h + 36, 115, 145);
+
+                g2.setColor(new Color(185, 165, 224));
+                g2.drawArc((int) (w * 0.49), -10, (int) (w * 0.36), h + 20, 125, 135);
+
+                g2.setComposite(AlphaComposite.SrcOver);
+                g2.setStroke(new BasicStroke(1.2f));
+                g2.setColor(Tema.CAM_KENARLIK);
+                g2.draw(new RoundRectangle2D.Float(0.6f, 0.6f, w - 1.2f, h - 1.2f, 22, 22));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        banner.setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
+
+        JPanel solMetin = new JPanel();
+        solMetin.setOpaque(false);
+        solMetin.setLayout(new BoxLayout(solMetin, BoxLayout.Y_AXIS));
+
+        JLabel lblEtiket = new JLabel("  KAMPÜS SANA ÖZEL  ");
+        lblEtiket.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        lblEtiket.setForeground(new Color(104, 84, 148));
+        lblEtiket.setOpaque(true);
+        lblEtiket.setBackground(new Color(228, 218, 246));
+        lblEtiket.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+
+        JLabel lblAnaBaslik = new JLabel("Yeni Dönem Fırsatları — %30'a Varan İndirim");
+        lblAnaBaslik.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        lblAnaBaslik.setForeground(Tema.YAZI);
+
+        JLabel lblAciklama = new JLabel("Hoş geldin, " + gorunenKullaniciAdi + "! Eğitim, teknoloji ve kampüs ihtiyaçlarında özel fırsatlar.");
+        lblAciklama.setFont(Tema.NORMAL);
+        lblAciklama.setForeground(Tema.YAZI_SOLUK);
+
+        JPanel butonSatiri = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        butonSatiri.setOpaque(false);
+        JButton btnKesfet = Tema.buton("Şimdi Keşfet →");
+        btnKesfet.addActionListener(e -> {
+            filtreleriSifirla();
+            tabloyuDoldur();
+        });
+
+        JLabel lblKuponRozet = new JLabel("Kupon: INDIRIM10 / YAZ20");
+        lblKuponRozet.setFont(Tema.KALIN);
+        lblKuponRozet.setForeground(new Color(145, 92, 85));
+        lblKuponRozet.setOpaque(true);
+        lblKuponRozet.setBackground(new Color(255, 228, 220));
+        lblKuponRozet.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+
+        butonSatiri.add(btnKesfet);
+        butonSatiri.add(lblKuponRozet);
+
+        solMetin.add(lblEtiket);
+        solMetin.add(Box.createVerticalStrut(6));
+        solMetin.add(lblAnaBaslik);
+        solMetin.add(Box.createVerticalStrut(4));
+        solMetin.add(lblAciklama);
+        solMetin.add(Box.createVerticalStrut(10));
+        solMetin.add(butonSatiri);
+
+        banner.add(solMetin, BorderLayout.WEST);
+        return banner;
+    }
+
+    private void kampusOgrencileriSahnesiniCiz(Graphics2D g2, int x, int y, int w, int h) {
+        g2.setColor(new Color(235, 225, 215, 110));
+        g2.fillRect(x, y, w, h);
+
+        int masaY = y + (int) (h * 0.74);
+        g2.setColor(new Color(185, 148, 118));
+        g2.fillRoundRect(x + 20, masaY, Math.max(60, w - 40), 12, 8, 8);
+
+        int o1X = x + (int) (w * 0.34);
+        int o1Y = masaY - 66;
+        g2.setColor(new Color(74, 112, 168));
+        g2.fillRoundRect(o1X - 18, o1Y + 24, 36, 44, 12, 12);
+        g2.setColor(new Color(238, 198, 172));
+        g2.fillOval(o1X - 12, o1Y, 24, 24);
+        g2.setColor(new Color(62, 46, 38));
+        g2.fillArc(o1X - 12, o1Y - 2, 24, 14, 0, 180);
+
+        g2.setColor(new Color(215, 220, 228));
+        g2.fillRoundRect(o1X + 10, masaY - 26, 36, 24, 4, 4);
+        g2.setColor(new Color(110, 135, 185));
+        g2.fillRect(o1X + 13, masaY - 23, 30, 18);
+
+        int o2X = x + (int) (w * 0.66);
+        int o2Y = masaY - 64;
+        g2.setColor(new Color(218, 178, 152));
+        g2.fillRoundRect(o2X - 18, o2Y + 24, 36, 42, 12, 12);
+        g2.setColor(new Color(242, 204, 180));
+        g2.fillOval(o2X - 12, o2Y + 2, 24, 24);
+        g2.setColor(new Color(92, 62, 46));
+        g2.fillArc(o2X - 12, o2Y, 24, 18, 0, 180);
+
+        g2.setColor(Color.WHITE);
+        g2.fillRoundRect(o2X - 28, masaY - 12, 26, 12, 3, 3);
+        g2.setColor(new Color(180, 175, 195));
+        g2.drawLine(o2X - 15, masaY - 12, o2X - 15, masaY);
+    }
+
+    // siralama butonlari bagli listedeki siralama metotlarini cagiriyor
+    private JPanel kategoriVeSiralamaPaneliOlustur() {
+        JPanel tekSatir = new JPanel(new BorderLayout(12, 0));
+        tekSatir.setOpaque(false);
+
+        kategoriChipPaneli = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 2));
+        kategoriChipPaneli.setOpaque(false);
+
+        JPanel siralamaPaneli = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 2));
         siralamaPaneli.setOpaque(false);
 
-        JButton btnUcuz = camButon("Ucuzdan Pahalıya", 12, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
-        btnUcuz.setPreferredSize(new Dimension(126, 30));
+        JButton btnUcuz = yuvarlakChipButon("Ucuzdan Pahalıya", SimgeTuru.SIRALA, false);
+        JButton btnPahali = yuvarlakChipButon("Pahalıdan Ucuza", SimgeTuru.SIRALA, false);
+        JButton btnAd = yuvarlakChipButon("A-Z Sırala", SimgeTuru.SIRALA, false);
+
         btnUcuz.addActionListener(e -> {
-            aktifSiralama = 1;
-            katalogKartlariniYenile();
+            siralamaModu = 1;
+            sistem.getUrunListesi().fiyataGoreSirala(true);
+            tabloyuDoldur();
         });
-
-        JButton btnPahali = camButon("Pahalıdan Ucuza", 12, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
-        btnPahali.setPreferredSize(new Dimension(126, 30));
         btnPahali.addActionListener(e -> {
-            aktifSiralama = -1;
-            katalogKartlariniYenile();
+            siralamaModu = 2;
+            sistem.getUrunListesi().fiyataGoreSirala(false);
+            tabloyuDoldur();
         });
-
-        JButton btnAd = camButon("Ada Göre", 12, new Font("Dialog", Font.BOLD, 11), KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
-        btnAd.setPreferredSize(new Dimension(88, 30));
         btnAd.addActionListener(e -> {
-            aktifSiralama = 2;
-            katalogKartlariniYenile();
+            siralamaModu = 3;
+            sistem.getUrunListesi().adaGoreSirala(true);
+            tabloyuDoldur();
         });
 
         siralamaPaneli.add(btnUcuz);
         siralamaPaneli.add(btnPahali);
         siralamaPaneli.add(btnAd);
 
-        baslikSatiri.add(baslik, BorderLayout.WEST);
-        baslikSatiri.add(siralamaPaneli, BorderLayout.EAST);
+        tekSatir.add(kategoriChipPaneli, BorderLayout.CENTER);
+        tekSatir.add(siralamaPaneli, BorderLayout.EAST);
 
-        kategoriChipPaneli = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        kategoriChipPaneli.setOpaque(false);
-        kategoriChipPaneli.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel fiyatSatiri = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 2));
+        fiyatSatiri.setOpaque(false);
 
-        String[] kategoriler = {"Tümü", "Elektronik", "Moda", "Yaşam", "Aksesuar", "Mutfak"};
-        for (String kat : kategoriler) {
-            JButton chip = camButon(kat, 15, new Font("Dialog", Font.BOLD, 12), KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
-            chip.setPreferredSize(new Dimension(96, 30));
+        JLabel lblFiyatEtiket = new JLabel("Fiyat Aralığı (TL):");
+        lblFiyatEtiket.setFont(Tema.KALIN);
+        lblFiyatEtiket.setForeground(Tema.YAZI);
+
+        txtMinFiyat = new JTextField();
+        Tema.alanAyarla(txtMinFiyat);
+        txtMinFiyat.setPreferredSize(new Dimension(90, 32));
+        txtMinFiyat.setToolTipText("En düşük fiyat");
+
+        txtMaxFiyat = new JTextField();
+        Tema.alanAyarla(txtMaxFiyat);
+        txtMaxFiyat.setPreferredSize(new Dimension(90, 32));
+        txtMaxFiyat.setToolTipText("En yüksek fiyat");
+
+        JButton btnFiyatFiltrele = Tema.buton("Fiyat Filtrele");
+        btnFiyatFiltrele.addActionListener(e -> fiyatFiltresiUygula());
+
+        JButton btnFiyatTemizle = Tema.ikincilButon("Temizle");
+        btnFiyatTemizle.addActionListener(e -> {
+            fiyatFiltreAktif = false;
+            txtMinFiyat.setText("");
+            txtMaxFiyat.setText("");
+            tabloyuDoldur();
+        });
+
+        fiyatSatiri.add(lblFiyatEtiket);
+        fiyatSatiri.add(txtMinFiyat);
+        fiyatSatiri.add(new JLabel("-"));
+        fiyatSatiri.add(txtMaxFiyat);
+        fiyatSatiri.add(btnFiyatFiltrele);
+        fiyatSatiri.add(btnFiyatTemizle);
+
+        JPanel kapsayici = new JPanel(new BorderLayout(0, 4));
+        kapsayici.setOpaque(false);
+        kapsayici.add(tekSatir, BorderLayout.NORTH);
+        kapsayici.add(fiyatSatiri, BorderLayout.SOUTH);
+        return kapsayici;
+    }
+
+    private void fiyatFiltresiUygula() {
+        String minMetin = txtMinFiyat.getText().trim().replace(',', '.');
+        String maxMetin = txtMaxFiyat.getText().trim().replace(',', '.');
+        try {
+            double min = minMetin.isEmpty() ? 0.0 : Double.parseDouble(minMetin);
+            double max = maxMetin.isEmpty() ? Double.MAX_VALUE : Double.parseDouble(maxMetin);
+            if (min < 0 || max < min) {
+                Tema.mesajGoster(this, "Uyarı", "Fiyat aralığı geçersiz (min ≤ max olmalı).", true);
+                return;
+            }
+            filtreMin = min;
+            filtreMax = max;
+            fiyatFiltreAktif = !(minMetin.isEmpty() && maxMetin.isEmpty());
+            tabloyuDoldur();
+        } catch (NumberFormatException ex) {
+            Tema.mesajGoster(this, "Uyarı", "Lütfen geçerli bir fiyat girin.", true);
+        }
+    }
+
+    private void filtreleriSifirla() {
+        txtArama.setText("");
+        seciliKategori = TUMU;
+        fiyatFiltreAktif = false;
+        if (txtMinFiyat != null) {
+            txtMinFiyat.setText("");
+            txtMaxFiyat.setText("");
+        }
+    }
+
+    private void kategoriCipleriniYenile() {
+        kategoriChipPaneli.removeAll();
+
+        String[] kategoriler = new String[50];
+        int katSayisi = 0;
+        kategoriler[katSayisi++] = TUMU;
+
+        BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
+        while (gecici != null) {
+            if (gecici.veri != null && gecici.veri.getKategori() != null) {
+                String kat = gecici.veri.getKategori();
+                boolean varMi = false;
+                for (int i = 0; i < katSayisi; i++) {
+                    if (kategoriler[i].equalsIgnoreCase(kat)) {
+                        varMi = true;
+                        break;
+                    }
+                }
+                if (!varMi && katSayisi < kategoriler.length) {
+                    kategoriler[katSayisi++] = kat;
+                }
+            }
+            gecici = gecici.sonraki;
+        }
+
+        for (int i = 0; i < katSayisi; i++) {
+            final String kat = kategoriler[i];
+            boolean secili = kat.equalsIgnoreCase(seciliKategori);
+            JButton chip = yuvarlakChipButon(kat, kategoriSimgesiSec(kat), secili);
             chip.addActionListener(e -> {
                 seciliKategori = kat;
-                katalogKartlariniYenile();
+                tabloyuDoldur();
             });
             kategoriChipPaneli.add(chip);
         }
-
-        baslikSatiri.setAlignmentX(Component.LEFT_ALIGNMENT);
-        ustBolum.add(baslikSatiri);
-        ustBolum.add(Box.createVerticalStrut(10));
-        ustBolum.add(kategoriChipPaneli);
-
-        kartIzgaraPaneli = new JPanel(new GridLayout(0, 3, 14, 14));
-        kartIzgaraPaneli.setOpaque(false);
-
-        JScrollPane kaydirma = new JScrollPane(kartIzgaraPaneli);
-        kaydirma.setOpaque(false);
-        kaydirma.getViewport().setOpaque(false);
-        kaydirma.setBorder(null);
-        kaydirma.getVerticalScrollBar().setUnitIncrement(18);
-
-        lblDurum = new JLabel("13 ürün listeleniyor. Aşağı kaydırarak tüm ürünleri görebilirsin.");
-        lblDurum.setFont(KALIN);
-        lblDurum.setForeground(METIN_GRI);
-
-        panel.add(ustBolum, BorderLayout.NORTH);
-        panel.add(kaydirma, BorderLayout.CENTER);
-        panel.add(lblDurum, BorderLayout.SOUTH);
-        return panel;
+        kategoriChipPaneli.revalidate();
+        kategoriChipPaneli.repaint();
     }
 
-    private void katalogKartlariniYenile() {
-        String metin = (txtArama == null || txtArama.getText() == null) ? "" : txtArama.getText().trim().toLowerCase();
+    private JPanel urunKartiOlustur(final Urun urun) {
+        JPanel kart = Tema.buzluKartPaneli(18);
+        kart.setLayout(new BorderLayout(0, 8));
+        kart.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
 
-        if (kategoriChipPaneli != null) {
-            for (Component comp : kategoriChipPaneli.getComponents()) {
-                if (comp instanceof JButton) {
-                    JButton b = (JButton) comp;
-                    boolean aktif = b.getText().equalsIgnoreCase(seciliKategori);
-                    b.setBackground(aktif ? LIME_DOLGU : KUTU_KOYU);
-                    b.setForeground(aktif ? LIME_PARLAK : METIN_GRI);
-                }
+        JPanel ustRozet = new JPanel(new BorderLayout());
+        ustRozet.setOpaque(false);
+
+        JLabel lblRozet = new JLabel(urun.getStok() > 15 ? "Yeni" : urun.getKategori());
+        lblRozet.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        lblRozet.setForeground(new Color(145, 88, 72));
+        lblRozet.setOpaque(true);
+        lblRozet.setBackground(new Color(252, 224, 212));
+        lblRozet.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+
+        JLabel lblStok = new JLabel("Stok: " + urun.getStok());
+        lblStok.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        lblStok.setForeground(Tema.YAZI_SOLUK);
+
+        ustRozet.add(lblRozet, BorderLayout.WEST);
+        ustRozet.add(lblStok, BorderLayout.EAST);
+
+        JPanel gorselKutusu = new JPanel(new BorderLayout()) {
+            private final Image harici = hariciResimYukle(
+                    "urunler" + File.separator + urun.getId() + ".png",
+                    "urunler" + File.separator + urun.getId() + ".jpg");
+
+            {
+                setOpaque(false);
+                setPreferredSize(new Dimension(140, 125));
             }
-        }
 
-        Urun[] kaynak = katalogUrunleriniGetir();
-        miktarDizileriniSenkronizeEt(kaynak);
-
-        Urun[] sirali = new Urun[kaynak.length];
-        System.arraycopy(kaynak, 0, sirali, 0, kaynak.length);
-
-        if (aktifSiralama != 0) {
-            for (int i = 0; i < sirali.length - 1; i++) {
-                for (int j = 0; j < sirali.length - 1 - i; j++) {
-                    boolean degis = false;
-                    if (aktifSiralama == 1) {
-                        degis = sirali[j].getFiyat() > sirali[j + 1].getFiyat();
-                    } else if (aktifSiralama == -1) {
-                        degis = sirali[j].getFiyat() < sirali[j + 1].getFiyat();
-                    } else if (aktifSiralama == 2) {
-                        degis = sirali[j].getAd().compareToIgnoreCase(sirali[j + 1].getAd()) > 0;
-                    }
-                    if (degis) {
-                        Urun gec = sirali[j];
-                        sirali[j] = sirali[j + 1];
-                        sirali[j + 1] = gec;
-                    }
-                }
-            }
-        }
-
-        kartIzgaraPaneli.removeAll();
-        int gosterilen = 0;
-        for (Urun u : sirali) {
-            if (u == null) {
-                continue;
-            }
-            String idStr = String.valueOf(u.getId());
-            String adKucuk = u.getAd().toLowerCase();
-            boolean katUygun = "Tümü".equalsIgnoreCase(seciliKategori) || u.getKategori().equalsIgnoreCase(seciliKategori);
-            boolean araUygun = metin.isEmpty() || idStr.equals(metin) || adKucuk.contains(metin);
-
-            if (katUygun && araUygun) {
-                kartIzgaraPaneli.add(urunKartiOlustur(u));
-                gosterilen++;
-            }
-        }
-
-        if (lblDurum != null) {
-            lblDurum.setForeground(METIN_GRI);
-            lblDurum.setText(gosterilen + " ürün gösteriliyor. Kartlardan adet seçip Sepete Ekle ile sepete aktarabilirsin.");
-        }
-
-        kartIzgaraPaneli.revalidate();
-        kartIzgaraPaneli.repaint();
-    }
-
-    private JPanel urunKartiOlustur(Urun urun) {
-        JPanel kart = camKart(null, 20, new EmptyBorder(14, 14, 14, 14));
-        kart.setLayout(new BoxLayout(kart, BoxLayout.Y_AXIS));
-
-        JPanel gorselAlan = new JPanel(new BorderLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-                g2.setColor(KUTU_KOYU);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
-                g2.setColor(new Color(158, 240, 26, 70));
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+                int w = getWidth();
+                int h = getHeight();
+                g2.setColor(new Color(248, 246, 252));
+                g2.fill(new RoundRectangle2D.Float(2, 2, w - 4, h - 4, 14, 14));
 
-                urunCizimiYap(g2, urun.getId(), getWidth(), getHeight());
+                if (harici != null) {
+                    int pad = 8;
+                    orantiIleCiz(g2, harici, pad, pad, w - pad * 2, h - pad * 2, this);
+                } else {
+                    g2.setColor(new Color(235, 232, 246));
+                    g2.fill(new RoundRectangle2D.Float(10, 10, w - 20, h - 20, 12, 12));
+                }
                 g2.dispose();
             }
         };
-        gorselAlan.setOpaque(false);
-        gorselAlan.setPreferredSize(new Dimension(0, 102));
-        gorselAlan.setMaximumSize(new Dimension(Integer.MAX_VALUE, 102));
-        gorselAlan.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel adEtiket = new JLabel(urun.getAd());
-        adEtiket.setFont(new Font("Dialog", Font.BOLD, 14));
-        adEtiket.setForeground(METIN_BEYAZ);
-        adEtiket.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel altBolum = new JPanel();
+        altBolum.setOpaque(false);
+        altBolum.setLayout(new BoxLayout(altBolum, BoxLayout.Y_AXIS));
 
-        JPanel bilgiSatiri = new JPanel(new BorderLayout());
-        bilgiSatiri.setOpaque(false);
-        bilgiSatiri.setAlignmentX(Component.LEFT_ALIGNMENT);
-        bilgiSatiri.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+        JLabel lblAd = new JLabel(urun.getAd());
+        lblAd.setFont(Tema.KALIN);
+        lblAd.setForeground(Tema.YAZI);
 
-        JLabel fiyatLbl = new JLabel(String.format("%.2f TL", urun.getFiyat()));
-        fiyatLbl.setFont(new Font("Dialog", Font.BOLD, 14));
-        fiyatLbl.setForeground(LIME_PARLAK);
+        JPanel fiyatPuanSatiri = new JPanel(new BorderLayout());
+        fiyatPuanSatiri.setOpaque(false);
 
-        JLabel stokLbl = new JLabel("Stok: " + urun.getStok());
-        stokLbl.setFont(new Font("Dialog", Font.BOLD, 11));
-        stokLbl.setForeground(urun.getStok() <= 5 ? HATA_KIRMIZI : BASARI_YESIL);
+        JLabel lblFiyat = new JLabel(Tema.para(urun.getFiyat()));
+        lblFiyat.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        lblFiyat.setForeground(Tema.YAZI);
 
-        bilgiSatiri.add(fiyatLbl, BorderLayout.WEST);
-        bilgiSatiri.add(stokLbl, BorderLayout.EAST);
+        fiyatPuanSatiri.add(lblFiyat, BorderLayout.WEST);
 
-        JPanel miktarSatiri = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
-        miktarSatiri.setOpaque(false);
-        miktarSatiri.setAlignmentX(Component.LEFT_ALIGNMENT);
-        miktarSatiri.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        final int[] seciliAdet = {1};
+        JPanel miktarKutusu = new JPanel(new BorderLayout(0, 0));
+        miktarKutusu.setOpaque(true);
+        miktarKutusu.setBackground(new Color(255, 255, 255, 220));
+        miktarKutusu.setBorder(BorderFactory.createLineBorder(new Color(212, 204, 228), 1, true));
+        miktarKutusu.setPreferredSize(new Dimension(88, 34));
 
-        int baslangicAdet = seciliMiktarDegeriniBul(urun.getId());
-        JLabel adetLbl = new JLabel(String.valueOf(baslangicAdet), SwingConstants.CENTER);
-        adetLbl.setFont(KALIN);
-        adetLbl.setForeground(METIN_BEYAZ);
-        adetLbl.setPreferredSize(new Dimension(28, 28));
+        final JLabel lblAdet = new JLabel("1", SwingConstants.CENTER);
+        lblAdet.setFont(Tema.KALIN);
+        lblAdet.setForeground(Tema.YAZI);
 
-        JButton btnEksi = camButon("-", 10, KALIN, KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
-        btnEksi.setPreferredSize(new Dimension(32, 28));
-        btnEksi.addActionListener(e -> {
-            int yeni = Math.max(1, Integer.parseInt(adetLbl.getText()) - 1);
-            adetLbl.setText(String.valueOf(yeni));
-            seciliMiktarDegeriniKaydet(urun.getId(), yeni);
-        });
-
-        JButton btnArti = camButon("+", 10, KALIN, KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
-        btnArti.setPreferredSize(new Dimension(32, 28));
-        btnArti.addActionListener(e -> {
-            int max = Math.max(1, urun.getStok());
-            int yeni = Math.min(max, Integer.parseInt(adetLbl.getText()) + 1);
-            adetLbl.setText(String.valueOf(yeni));
-            seciliMiktarDegeriniKaydet(urun.getId(), yeni);
-        });
-
-        miktarSatiri.add(btnEksi);
-        miktarSatiri.add(adetLbl);
-        miktarSatiri.add(btnArti);
-
-        JButton btnEkle = degradeButon("Sepete Ekle", 14, KALIN, LIME_KOYU, LIME_PARLAK);
-        btnEkle.setForeground(KUTU_KOYU);
-        btnEkle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnEkle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        btnEkle.addActionListener(e -> {
-            int secilenAdet = Integer.parseInt(adetLbl.getText());
-            boolean eklendi = sagSepetPaneli.urunSepeteEkle(urun, secilenAdet);
-            if (eklendi) {
-                ortaSepetPaneli.gorunumuYenile();
-                lblDurum.setForeground(BASARI_YESIL);
-                lblDurum.setText("Sepete eklendi: " + urun.getAd() + " (" + secilenAdet + " adet)");
-            } else {
-                lblDurum.setForeground(HATA_KIRMIZI);
-                lblDurum.setText("Stok yetersiz! Mevcut stok: " + urun.getStok());
+        JButton btnAzalt = new JButton("-");
+        btnAzalt.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        btnAzalt.setForeground(Tema.YAZI);
+        btnAzalt.setContentAreaFilled(false);
+        btnAzalt.setFocusPainted(false);
+        btnAzalt.setBorderPainted(false);
+        btnAzalt.setMargin(new Insets(0, 0, 0, 0));
+        btnAzalt.setPreferredSize(new Dimension(28, 32));
+        btnAzalt.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnAzalt.addActionListener(e -> {
+            if (seciliAdet[0] > 1) {
+                seciliAdet[0]--;
+                lblAdet.setText(String.valueOf(seciliAdet[0]));
             }
         });
 
-        kart.add(gorselAlan);
-        kart.add(Box.createVerticalStrut(10));
-        kart.add(adEtiket);
-        kart.add(Box.createVerticalStrut(6));
-        kart.add(bilgiSatiri);
-        kart.add(Box.createVerticalStrut(8));
-        kart.add(miktarSatiri);
-        kart.add(Box.createVerticalStrut(10));
-        kart.add(btnEkle);
+        JButton btnArtir = new JButton("+");
+        btnArtir.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        btnArtir.setForeground(Tema.YAZI);
+        btnArtir.setContentAreaFilled(false);
+        btnArtir.setFocusPainted(false);
+        btnArtir.setBorderPainted(false);
+        btnArtir.setMargin(new Insets(0, 0, 0, 0));
+        btnArtir.setPreferredSize(new Dimension(28, 32));
+        btnArtir.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnArtir.addActionListener(e -> {
+            int maxStok = Math.max(1, urun.getStok());
+            if (seciliAdet[0] < maxStok) {
+                seciliAdet[0]++;
+                lblAdet.setText(String.valueOf(seciliAdet[0]));
+            }
+        });
 
+        miktarKutusu.add(btnAzalt, BorderLayout.WEST);
+        miktarKutusu.add(lblAdet, BorderLayout.CENTER);
+        miktarKutusu.add(btnArtir, BorderLayout.EAST);
+
+        JPanel aksiyonSatiri = new JPanel(new BorderLayout(6, 0));
+        aksiyonSatiri.setOpaque(false);
+
+        JButton btnKartEkle = Tema.buton("Sepete Ekle");
+        btnKartEkle.setMargin(new Insets(0, 0, 0, 0));
+        btnKartEkle.addActionListener(e -> {
+            int adet = seciliAdet[0];
+            if (sepet.sepeteEkle(urun, adet)) {
+                sepetButonunuYenile();
+                geciciMesajGoster(urun.getAd() + " (" + adet + " adet) sepete eklendi");
+            } else {
+                Tema.mesajGoster(this, "Stok Uyarısı",
+                        "Ürün sepete eklenemedi. Stok yetersiz olabilir (Mevcut stok: " + urun.getStok() + ").",
+                        true);
+            }
+        });
+
+        JPanel altKontrol = new JPanel(new BorderLayout(6, 0));
+        altKontrol.setOpaque(false);
+        altKontrol.add(miktarKutusu, BorderLayout.WEST);
+        altKontrol.add(btnKartEkle, BorderLayout.CENTER);
+
+        aksiyonSatiri.add(altKontrol, BorderLayout.CENTER);
+
+        altBolum.add(lblAd);
+        altBolum.add(Box.createVerticalStrut(4));
+        altBolum.add(fiyatPuanSatiri);
+        altBolum.add(Box.createVerticalStrut(10));
+        altBolum.add(aksiyonSatiri);
+
+        kart.add(ustRozet, BorderLayout.NORTH);
+        kart.add(gorselKutusu, BorderLayout.CENTER);
+        kart.add(altBolum, BorderLayout.SOUTH);
         return kart;
     }
 
-    void urunCizimiYap(Graphics2D g2, int id, int w, int h) {
-        int cx = w / 2;
-        int cy = h / 2;
-        g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    private void orantiIleCiz(Graphics2D g2, Image img, int x, int y, int maxW, int maxH, Component obs) {
+        int iw = img.getWidth(obs);
+        int ih = img.getHeight(obs);
+        if (iw <= 0 || ih <= 0 || maxW <= 0 || maxH <= 0) {
+            g2.drawImage(img, x, y, maxW, maxH, obs);
+            return;
+        }
+        double oran = Math.min((double) maxW / iw, (double) maxH / ih);
+        int cw = Math.max(1, (int) Math.round(iw * oran));
+        int ch = Math.max(1, (int) Math.round(ih * oran));
+        int cx = x + (maxW - cw) / 2;
+        int cy = y + (maxH - ch) / 2;
+        g2.drawImage(img, cx, cy, cw, ch, obs);
+    }
 
-        switch (id) {
-            case 101:
-                g2.setColor(new Color(156, 163, 175));
-                g2.drawArc(cx - 20, cy - 22, 40, 38, 0, 180);
-                g2.setColor(LIME_PARLAK);
-                g2.fillRoundRect(cx - 24, cy - 4, 9, 20, 4, 4);
-                g2.fillRoundRect(cx + 15, cy - 4, 9, 20, 4, 4);
-                break;
-            case 102:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 17, cy - 15, 34, 36, 9, 9);
-                g2.setColor(LIME_PARLAK);
-                g2.drawArc(cx - 10, cy - 22, 20, 14, 0, 180);
-                break;
-            case 103:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 32, cy - 13, 64, 26, 6, 6);
-                g2.setColor(LIME_PARLAK);
-                for (int r = 0; r < 2; r++) {
-                    for (int c = 0; c < 6; c++) {
-                        g2.fillRoundRect(cx - 26 + c * 9, cy - 8 + r * 9, 6, 6, 2, 2);
-                    }
+    private Image hariciResimYukle(String yol1, String yol2) {
+        String[] adaylar = {
+                yol1,
+                yol2,
+                "src" + File.separator + "main" + File.separator + "resources" + File.separator + yol1,
+                "src" + File.separator + "main" + File.separator + "resources" + File.separator + yol2
+        };
+        for (String yol : adaylar) {
+            File f = new File(yol);
+            if (f.exists() && f.isFile()) {
+                return new ImageIcon(f.getAbsolutePath()).getImage();
+            }
+        }
+        return null;
+    }
+
+    private JScrollPane tabloPaneliniOlustur() {
+        String[] kolonlar = {"ID", "Ürün Adı", "Kategori", "Fiyat", "Stok"};
+        tabloModeli = new DefaultTableModel(kolonlar, 0) {
+            @Override
+            public boolean isCellEditable(int satir, int kolon) {
+                return false;
+            }
+        };
+        tablo = new JTable(tabloModeli);
+        tablo.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        Tema.tabloAyarla(tablo);
+        tablo.getColumnModel().getColumn(0).setMaxWidth(80);
+        tablo.getColumnModel().getColumn(4).setMaxWidth(100);
+
+        JScrollPane kaydirma = new JScrollPane(tablo);
+        kaydirma.setBorder(BorderFactory.createEmptyBorder(6, 2, 6, 2));
+        kaydirma.getViewport().setBackground(Color.WHITE);
+        kaydirma.setOpaque(false);
+        return kaydirma;
+    }
+
+    private void gorunumDegistir() {
+        kartGorunumuAktif = !kartGorunumuAktif;
+        merkezKartDuzeni.show(merkezKartDegistirici, kartGorunumuAktif ? "KART" : "TABLO");
+    }
+
+    private void kategorileriDoldur() {
+        seciliKategori = TUMU;
+        kategoriCipleriniYenile();
+    }
+
+    // kategori ve fiyat filtresi icin yeni bagli liste donduren yardimci metotlar
+    private BagliListe kategoriFiltreliListeOlustur(String kategori) {
+        BagliListe sonuc = new BagliListe();
+        BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
+        while (gecici != null) {
+            Urun u = gecici.veri;
+            if (u != null && u.getKategori() != null && u.getKategori().equalsIgnoreCase(kategori)) {
+                sonuc.ekle(u);
+            }
+            gecici = gecici.sonraki;
+        }
+        return sonuc;
+    }
+
+    private BagliListe fiyatFiltreliListeOlustur(double min, double max) {
+        BagliListe sonuc = new BagliListe();
+        BagliListe.Dugum gecici = sistem.getUrunListesi().getBas();
+        while (gecici != null) {
+            Urun u = gecici.veri;
+            if (u != null && u.getFiyat() >= min && u.getFiyat() <= max) {
+                sonuc.ekle(u);
+            }
+            gecici = gecici.sonraki;
+        }
+        return sonuc;
+    }
+
+    // arama kutusuna sayi yazilirsa id ile arama yapilir yazi yazilirsa isim icinde aranir
+    private void tabloyuDoldur() {
+        tabloModeli.setRowCount(0);
+        urunKartIzgarasi.removeAll();
+
+        String aranan = txtArama.getText().trim();
+        boolean kategoriSecili = seciliKategori != null && !seciliKategori.equals(TUMU);
+
+        BagliListe kaynakListe;
+        if (fiyatFiltreAktif) {
+            kaynakListe = fiyatFiltreliListeOlustur(filtreMin, filtreMax);
+        } else if (kategoriSecili) {
+            kaynakListe = kategoriFiltreliListeOlustur(seciliKategori);
+        } else {
+            kaynakListe = sistem.getUrunListesi();
+        }
+        if (kaynakListe != sistem.getUrunListesi()) {
+            siralamayiUygula(kaynakListe);
+        }
+
+        if (!aranan.isEmpty() && aranan.matches("\\d{1,9}")) {
+            Urun bulunan = sistem.urunAra(Integer.parseInt(aranan));
+            if (bulunan != null && filtreyeUyuyor(bulunan, kategoriSecili)) {
+                satirVeKartEkle(bulunan);
+            }
+        } else {
+            BagliListe.Dugum gecici = kaynakListe.getBas();
+            while (gecici != null) {
+                Urun u = gecici.veri;
+                if (u != null && filtreyeUyuyor(u, kategoriSecili)
+                        && (aranan.isEmpty() || u.getAd().toLowerCase().contains(aranan.toLowerCase()))) {
+                    satirVeKartEkle(u);
                 }
-                break;
-            case 104:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 10, cy - 15, 20, 36, 6, 6);
-                g2.setColor(LIME_PARLAK);
-                g2.fillRoundRect(cx - 7, cy - 21, 14, 6, 3, 3);
-                break;
-            case 105:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 17, cy - 15, 34, 36, 9, 9);
-                g2.setColor(LIME_PARLAK);
-                g2.drawRoundRect(cx - 10, cy - 2, 20, 15, 4, 4);
-                break;
-            case 106:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 18, cy - 18, 36, 36, 7, 7);
-                g2.setColor(LIME_PARLAK);
-                g2.fillOval(cx - 6, cy - 2, 12, 12);
-                break;
-            case 107:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 14, cy - 14, 28, 28, 7, 7);
-                g2.setColor(LIME_PARLAK);
-                g2.drawLine(cx - 8, cy - 22, cx + 8, cy - 22);
-                g2.drawLine(cx - 8, cy + 22, cx + 8, cy + 22);
-                break;
-            case 108:
-                g2.setColor(new Color(156, 163, 175));
-                g2.drawLine(cx - 13, cy + 18, cx + 13, cy + 18);
-                g2.drawLine(cx, cy + 18, cx - 5, cy - 4);
-                g2.setColor(LIME_PARLAK);
-                g2.fillArc(cx - 20, cy - 16, 25, 18, 0, 180);
-                break;
-            case 109:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 24, cy - 9, 48, 20, 10, 10);
-                g2.setColor(LIME_PARLAK);
-                g2.fillOval(cx + 9, cy - 3, 5, 5);
-                g2.fillOval(cx + 15, cy + 2, 5, 5);
-                break;
-            case 110:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 14, cy - 20, 28, 40, 6, 6);
-                g2.setColor(LIME_PARLAK);
-                g2.drawOval(cx - 8, cy - 13, 16, 16);
-                g2.fillOval(cx - 4, cy + 7, 8, 8);
-                break;
-            case 111:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 24, cy - 7, 20, 14, 4, 4);
-                g2.fillRoundRect(cx + 4, cy - 7, 20, 14, 4, 4);
-                g2.setColor(LIME_PARLAK);
-                g2.drawLine(cx - 4, cy - 3, cx + 4, cy - 3);
-                break;
-            case 113:
-                g2.setColor(new Color(75, 85, 99));
-                g2.fillRoundRect(cx - 13, cy - 20, 26, 40, 6, 6);
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRect(cx - 5, cy - 23, 10, 3);
-                g2.setColor(LIME_PARLAK);
-                g2.fillOval(cx - 2, cy - 11, 4, 4);
-                g2.fillOval(cx - 2, cy - 4, 4, 4);
-                g2.fillOval(cx - 2, cy + 3, 4, 4);
-                g2.fillOval(cx - 2, cy + 10, 4, 4);
-                break;
-            default:
-                g2.setColor(new Color(156, 163, 175));
-                g2.fillRoundRect(cx - 15, cy - 13, 30, 32, 7, 7);
-                g2.setColor(LIME_PARLAK);
-                g2.drawArc(cx + 11, cy - 7, 12, 18, -90, 180);
-                break;
+                gecici = gecici.sonraki;
+            }
+        }
+
+        kategoriCipleriniYenile();
+        urunKartIzgarasi.revalidate();
+        urunKartIzgarasi.repaint();
+    }
+
+    private boolean filtreyeUyuyor(Urun u, boolean kategoriSecili) {
+        if (kategoriSecili && !u.getKategori().equalsIgnoreCase(seciliKategori)) {
+            return false;
+        }
+        if (fiyatFiltreAktif && (u.getFiyat() < filtreMin || u.getFiyat() > filtreMax)) {
+            return false;
+        }
+        return true;
+    }
+
+    private void satirVeKartEkle(Urun u) {
+        tabloModeli.addRow(new Object[]{
+                u.getId(), u.getAd(), u.getKategori(), Tema.para(u.getFiyat()), u.getStok()
+        });
+        urunKartIzgarasi.add(urunKartiOlustur(u));
+    }
+
+    private void siralamayiUygula(BagliListe liste) {
+        if (siralamaModu == 1) {
+            liste.fiyataGoreSirala(true);
+        } else if (siralamaModu == 2) {
+            liste.fiyataGoreSirala(false);
+        } else if (siralamaModu == 3) {
+            liste.adaGoreSirala(true);
         }
     }
 
-    private void giriseDonOnayiAc() {
-        JDialog onay = new JDialog(this, "Girişe Dön", true);
-        onay.setSize(400, 195);
-        onay.setLocationRelativeTo(this);
-        onay.setUndecorated(true);
-        onay.setBackground(new Color(0, 0, 0, 0));
+    private void urunYonetimEkraniniAc() {
+        profilMenusunuKapat();
+        new UrunYonetimEkrani(this, sistem).setVisible(true);
+        tabloyuDoldur();
+    }
 
-        JPanel kart = camKart(null, 24, new EmptyBorder(22, 24, 22, 24));
-        kart.setLayout(new BoxLayout(kart, BoxLayout.Y_AXIS));
-
-        JLabel baslik = new JLabel("Giriş ekranına dönmek istiyor musun?");
-        baslik.setFont(new Font("Dialog", Font.BOLD, 15));
-        baslik.setForeground(METIN_BEYAZ);
-        baslik.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel aciklama = new JLabel("Sistem kapatılıp giriş penceresi açılacak.");
-        aciklama.setFont(YAZI);
-        aciklama.setForeground(METIN_GRI);
-        aciklama.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel butonlar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        butonlar.setOpaque(false);
-        butonlar.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JButton hayirBtn = camButon("Vazgeç", 14, KALIN, KUTU_KOYU, METIN_BEYAZ, CAM_KENAR);
-        hayirBtn.setPreferredSize(new Dimension(96, 36));
-        hayirBtn.addActionListener(e -> onay.dispose());
-
-        JButton evetBtn = degradeButon("Evet, Dön", 14, KALIN, LIME_KOYU, LIME_PARLAK);
-        evetBtn.setForeground(KUTU_KOYU);
-        evetBtn.setPreferredSize(new Dimension(104, 36));
-        evetBtn.addActionListener(e -> {
-            onay.dispose();
-            sistemYoneticisi.sistemiKaydetVeKapat();
-            new GirisEkrani().setVisible(true);
-            dispose();
+    private void yoneticiPaneliniAc() {
+        profilMenusunuKapat();
+        AdminPaneli panel = new AdminPaneli(
+                kullanici,
+                sistem.getUrunListesi(),
+                sistem.getSiparisKuyrugu(),
+                sistem.getDosyaYoneticisi(),
+                null
+        );
+        panel.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                tabloyuDoldur();
+            }
         });
-
-        butonlar.add(hayirBtn);
-        butonlar.add(evetBtn);
-
-        kart.add(baslik);
-        kart.add(Box.createVerticalStrut(6));
-        kart.add(aciklama);
-        kart.add(Box.createVerticalStrut(22));
-        kart.add(butonlar);
-
-        onay.setContentPane(kart);
-        onay.setVisible(true);
+        panel.setVisible(true);
     }
 
-    static JPanel camKart(LayoutManager layout, int yay, EmptyBorder bosluk) {
-        JPanel p = (layout == null) ? new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(CAM_KART);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), yay, yay);
-                g2.setColor(CAM_KENAR);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, yay, yay);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        } : new JPanel(layout) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(CAM_KART);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), yay, yay);
-                g2.setColor(CAM_KENAR);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, yay, yay);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        p.setOpaque(false);
-        p.setBorder(bosluk);
-        return p;
+    private void butceEkraniniAc() {
+        profilMenusunuKapat();
+        new ButceEkrani(this, sistem, kullanici).setVisible(true);
+        butceEtiketiniYenile();
     }
 
-    static JButton camButon(String metin, int yay, Font font, Color arka, Color yazi, Color kenar) {
-        JButton b = new JButton(metin) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(getBackground());
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), yay, yay);
-                Color aktif = (Color) getClientProperty("aktifKenar");
-                g2.setColor(aktif != null ? aktif : (kenar != null ? kenar : CAM_KENAR));
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, yay, yay);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        b.setOpaque(false);
-        b.setContentAreaFilled(false);
-        b.setBorderPainted(false);
-        b.setFocusPainted(false);
-        b.setMargin(new Insets(0, 0, 0, 0));
-        b.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        b.setFont(font);
-        b.setBackground(arka);
-        b.setForeground(yazi);
-        return b;
+    private void sepetiAc() {
+        profilMenusunuKapat();
+        new SepetPaneli(this, sistem, siparisYoneticisi, kullanici, sepet).setVisible(true);
+        tabloyuDoldur();
+        butceEtiketiniYenile();
+        sepetButonunuYenile();
     }
 
-    static JButton degradeButon(String metin, int yay, Font font, Color bas, Color son) {
-        JButton b = new JButton(metin) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                GradientPaint gp = new GradientPaint(0, 0, bas, getWidth(), getHeight(), son);
-                g2.setPaint(gp);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), yay, yay);
-                g2.setColor(new Color(255, 255, 255, 45));
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, yay, yay);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        b.setOpaque(false);
-        b.setContentAreaFilled(false);
-        b.setBorderPainted(false);
-        b.setFocusPainted(false);
-        b.setMargin(new Insets(0, 4, 0, 4));
-        b.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        b.setFont(font);
-        b.setForeground(Color.WHITE);
-        return b;
+    private void butceEtiketiniYenile() {
     }
 
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new AnaEkran().setVisible(true));
+    private void sepetButonunuYenile() {
+        btnSepet.setText("Sepet (" + sepet.elemanSayisi() + ")");
+    }
+
+    // cikis yaparken sepette urun varsa onay alip sepeti temizliyorum
+    private void cikisYap() {
+        profilMenusunuKapat();
+        if (!sepet.bosMu()) {
+            boolean onay = Tema.onaySor(this, "Çıkış",
+                    "Sepetinizde ürün var, çıkış yaparsanız sepet temizlenecek. Devam edilsin mi?");
+            if (!onay) {
+                return;
+            }
+        }
+        sepet.sepetiTemizle();
+        dispose();
+        new GirisEkrani(sistem, siparisYoneticisi).setVisible(true);
+    }
+
+    // uygulama kapanirken verileri dosyaya kaydediyorum
+    private void uygulamayiKapat() {
+        if (disTiklamaDinleyici != null) {
+            java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(disTiklamaDinleyici);
+        }
+        sistem.sistemiKaydetVeKapat();
+        System.exit(0);
     }
 }

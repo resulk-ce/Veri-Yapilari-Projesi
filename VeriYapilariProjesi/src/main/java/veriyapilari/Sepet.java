@@ -78,7 +78,7 @@ public class Sepet{
       tail=yeniDugum;
     }
     if(yiginaKaydet){
-      islemYigini.push("EKLE:"+urun.getId()+";"+adet+";"+urun.getAd()+"sepete eklendi");
+      islemYigini.push("EKLE;"+urun.getId()+";"+adet+";"+urun.getAd()+"sepete eklendi");
 
     }
     System.out.println(urun.getAd()+"("+adet+"adet) sepete eklendi.");
@@ -106,7 +106,7 @@ public class Sepet{
         int eskiAdet=mevcut.veri.getAdet();
         mevcut.veri.setAdet(yeniAdet);
         if(yiginaKaydet){
-          islemYigini.push("GUNCELLE:"+urunId+";"+eskiAdet+";"+urun.getAd()+ "adedi güncellendi");
+          islemYigini.push("GUNCELLE;"+urunId+";"+eskiAdet+";"+urun.getAd()+ "adedi güncellendi");
         }
         System.out.println(urun.getAd()+" adedi "+yeniAdet+" olarak güncellendi. ");
         return true;
@@ -295,7 +295,7 @@ public class Sepet{
     SepetDugum mevcut = head;
     while(mevcut != null){
       Urun urun = mevcut.veri.getUrun();
-      ozet.append(urun.getAd()).append(" x").append(mevcut.veri.getAdet());
+    ozet.append(urun.getAd()).append(" x").append(mevcut.veri.getAdet()).append(" (Birim: ").append(urun.getFiyat()).append(" TL)");
       if(mevcut.sonraki != null){
         ozet.append(", ");
       }
